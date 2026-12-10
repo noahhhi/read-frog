@@ -1,12 +1,15 @@
-import type { LangCodeISO6393 } from "@read-frog/definitions"
+import type { LanguageTag } from "@read-frog/definitions"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
-import { langCodeISO6393Schema } from "@read-frog/definitions"
+import { resolveLanguage } from "@read-frog/definitions"
 import { franc } from "franc"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
+import { logInAction } from "@/utils/error-action"
+import { getErrorActionToastProps } from "@/utils/error-action-toast"
+import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import {
   getLanguageDetectionSystemPrompt,
@@ -16,8 +19,13 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { cleanText } from "./utils"
+
+const log = createLogger("content/language")
 
 const DEFAULT_MIN_LENGTH = 10
 const DEFAULT_MAX_LENGTH_FOR_LLM = 500
@@ -39,7 +47,7 @@ export interface DetectLanguageOptions {
 }
 
 export interface DetectLanguageResult {
-  code: LangCodeISO6393 | "und"
+  code: LanguageTag | "und"
   source: DetectionSource
 }
 
@@ -71,8 +79,12 @@ export async function detectLanguageWithSource(
         return { code: llmResult, source: "llm" }
       }
     } catch (error) {
-      logger.warn("LLM detection failed, falling back to franc:", error)
+      log.warn("LLM detection failed, falling back to franc", { error })
       const isSpeaking = options.llmFallbackToastContext === "speak"
+      // A guest may pick a Built-in model for detection, and the run then asks
+      // them to log in, as every other feature does. Settings lists that model
+      // as available, so pointing there would not help.
+      const logIn = getBuiltInAiRefusalKind(error) === "logIn" ? logInAction() : undefined
       toastManager.add({
         type: "warning",
         title: isSpeaking
@@ -80,8 +92,15 @@ export async function detectLanguageWithSource(
           : error instanceof HostedAiProviderUnavailableError
             ? error.message
             : i18n.t("languageDetection.llmFailed"),
-        description: isSpeaking ? i18n.t("speak.languageDetectionSettingsHint") : undefined,
+        description: isSpeaking
+          ? i18n.t(
+              logIn ? "hostedAi.builtInAiPrompt.logInTitle" : "speak.languageDetectionSettingsHint",
+            )
+          : undefined,
         id: LLM_DETECTION_FALLBACK_TOAST_ID,
+        ...(logIn && {
+          actionProps: getErrorActionToastProps(logIn, LLM_DETECTION_FALLBACK_TOAST_ID),
+        }),
       })
     }
   }
@@ -92,12 +111,14 @@ export async function detectLanguageWithSource(
     return { code: "und", source: "fallback" }
   }
 
-  const parsedFrancResult = langCodeISO6393Schema.safeParse(francResult)
-  if (!parsedFrancResult.success) {
+  // franc answers in ISO 639-3 (`cmn`, `por`, `als`); from here on the
+  // language is a BCP 47 tag.
+  const francLanguage = resolveLanguage(francResult)
+  if (!francLanguage) {
     return { code: "und", source: "fallback" }
   }
 
-  return { code: parsedFrancResult.data, source: "franc" }
+  return { code: francLanguage, source: "franc" }
 }
 
 /**
@@ -109,7 +130,7 @@ export async function detectLanguageWithSource(
 export async function detectLanguage(
   text: string,
   options?: DetectLanguageOptions,
-): Promise<LangCodeISO6393 | null> {
+): Promise<LanguageTag | null> {
   const result = await detectLanguageWithSource(text, options)
   return result.code === "und" ? null : result.code
 }
@@ -123,11 +144,11 @@ export async function detectLanguage(
 export async function detectLanguageWithLLM(
   text: string,
   providerRef?: PromptableProviderRef,
-): Promise<LangCodeISO6393 | "und" | null> {
+): Promise<LanguageTag | "und" | null> {
   const MAX_ATTEMPTS = 3 // 1 original + 2 retries
 
   if (!text.trim()) {
-    logger.warn("No text provided for language detection")
+    log.warn("No text provided for language detection")
     return null
   }
 
@@ -140,12 +161,12 @@ export async function detectLanguageWithLLM(
     try {
       const globalConfig = await getLocalConfig()
       if (!globalConfig) {
-        logger.warn("No config found for language detection")
+        log.warn("No config found for language detection")
         return null
       }
       const ldProviderId = globalConfig.languageDetection.providerId
       if (!ldProviderId) {
-        logger.info("No provider configured for language detection")
+        log.info("No provider configured for language detection")
         return null
       }
       const resolved = resolveProviderRefForCapability(
@@ -153,8 +174,10 @@ export async function detectLanguageWithLLM(
         globalConfig.providersConfig,
         ldProviderId,
       )
-      if (!resolved) {
-        logger.info(`Provider "${ldProviderId}" cannot run language detection`)
+      // Missing, turned off, or unable to detect: detection falls back to the
+      // basic one.
+      if (!isUsableProviderRef(resolved)) {
+        log.info("Provider cannot run language detection", { providerId: ldProviderId })
         return null
       }
       ref = await serializeProviderRef(resolved, "languageDetection")
@@ -168,7 +191,7 @@ export async function detectLanguageWithLLM(
       if (error instanceof HostedAiProviderUnavailableError) {
         throw error
       }
-      logger.error("Failed to resolve the language detection provider:", error)
+      log.error("Failed to resolve the language detection provider", { error })
       return null
     }
   }
@@ -182,29 +205,32 @@ export async function detectLanguageWithLLM(
         const response = await sendMessage("backgroundGenerateText", {
           providerRef: ref,
           hostedFeature: "languageDetection",
-          instructions: getLanguageDetectionSystemPrompt(),
+          // One block: the system prompt never changes, so a BYOK Claude
+          // request caches it for the next detection (see `InstructionBlocks`).
+          instructions: [getLanguageDetectionSystemPrompt()],
           prompt: text,
           requestId: getRandomUUID(),
           maxRetries: 0,
+          builtInAiDiagnostics: { contextChars: 0, contentChars: text.length, meta: { v: 1 } },
         })
         const detectedCode = parseDetectedLanguageCode(response.text)
 
         if (detectedCode) {
-          logger.info(`LLM language detection succeeded on attempt ${attempt}: ${detectedCode}`)
+          log.debug("LLM language detection succeeded", { attempt, detectedCode })
           return detectedCode
         }
-        logger.warn(`LLM returned invalid language code on attempt ${attempt}: "${response.text}"`)
+        log.warn("LLM returned an invalid language code", { attempt, text: response.text })
       } catch (error) {
-        logger.error(`LLM language detection attempt ${attempt}/${MAX_ATTEMPTS} failed:`, error)
+        log.warn("LLM language detection attempt failed", { attempt, error })
       }
 
       if (attempt === MAX_ATTEMPTS) {
-        logger.warn("All LLM language detection attempts failed")
+        log.warn("All LLM language detection attempts failed")
         return null
       }
     }
   } catch (error) {
-    logger.error("Language detection failed:", error)
+    log.error("Language detection failed", { error })
     return null
   }
 

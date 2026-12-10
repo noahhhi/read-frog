@@ -1,4 +1,4 @@
-import type { LangCodeISO6393 } from "@read-frog/definitions"
+import type { LanguageTag } from "@read-frog/definitions"
 import type { JSONValue } from "ai"
 import type { RefObject } from "react"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
@@ -10,16 +10,18 @@ import type {
 import type { Config } from "@/types/config/config"
 import type { AISDKReasoning } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import type { HostedAiModelTier } from "@/utils/constants/provider-ids"
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
+import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import type { CustomActionProviderRef } from "@/utils/providers/provider-registry"
 
 export interface SelectionToolbarCustomActionRequestSlice {
   language: Config["language"]
   action: SelectionToolbarCustomAction | null
   provider: CustomActionProviderRef | null
+  /** Made or changed by a newer version on another device: it cannot run here until an update. */
+  needsUpdate?: boolean
 }
-import { LANG_CODE_TO_EN_NAME } from "@read-frog/definitions"
+import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { useEffect, useRef, useState } from "react"
 import {
   createSelectionToolbarPrecheckError,
@@ -27,12 +29,14 @@ import {
   isAbortError,
 } from "@/components/ui/selection-popover/inline-error"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import {
   getModelOutputFields,
   getSelectionOutputValues,
+  isBuiltInActionId,
   withSelectionOutputValues,
 } from "@/utils/constants/custom-action"
 import { streamBackgroundStructuredObject } from "@/utils/content-script/background-stream-client"
@@ -41,6 +45,7 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { truncateContextTextForCustomAction } from "@/utils/custom-action-prompt"
 import {
   buildSelectionToolbarCustomActionSystemPrompt,
+  countSelectionToolbarCustomActionPromptParts,
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
@@ -52,7 +57,7 @@ export interface CustomActionExecutionContext {
   action: SelectionToolbarCustomAction
   provider: CustomActionProviderRef
   // The target language the run asks for; promptTokens.targetLanguage names it.
-  targetCode: LangCodeISO6393
+  targetCode: LanguageTag
   promptTokens: {
     selection: string
     paragraphs: string
@@ -74,7 +79,8 @@ interface ResolvedWebPageContext {
 }
 
 interface CustomActionExecutionRequest {
-  analytics: FeatureProviderAnalytics & {
+  analytics: {
+    provider: FeatureProviderAnalytics
     actionId: string
     actionName: string
     surface: SurfaceByFeature["custom_ai_action"]
@@ -90,11 +96,11 @@ interface CustomActionExecutionRequest {
     }>
     prompt: string
     providerId: string
-    modelTier?: HostedAiModelTier
     providerOptions?: Record<string, Record<string, JSONValue>>
     reasoning?: AISDKReasoning
     instructions: string
     temperature?: number
+    builtInAiDiagnostics?: BuiltInAiPromptDiagnostics
   }
 }
 
@@ -158,6 +164,22 @@ export function buildCustomActionExecutionPlan(
     }
   }
 
+  if (customActionRequest.needsUpdate) {
+    return {
+      error: createSelectionToolbarPrecheckError("customAction", "actionNeedsUpdate"),
+      executionContext: null,
+    }
+  }
+
+  // An action whose parts disagree (two output fields of one name, say) is
+  // kept as it is, but cannot run until it is fixed.
+  if (!isCustomActionConsistent(action)) {
+    return {
+      error: createSelectionToolbarPrecheckError("customAction", "actionInvalid"),
+      executionContext: null,
+    }
+  }
+
   if (!cleanSelection) {
     return {
       error: createSelectionToolbarPrecheckError("customAction", "missingSelection"),
@@ -196,7 +218,7 @@ export function buildCustomActionExecutionPlan(
       promptTokens: {
         selection: cleanSelection,
         paragraphs: truncateContextTextForCustomAction(contextText || cleanSelection),
-        targetLanguage: LANG_CODE_TO_EN_NAME[customActionRequest.language.targetCode],
+        targetLanguage: LANGUAGE_ENGLISH_NAMES[customActionRequest.language.targetCode],
         webTitle: webPageContext?.webTitle ?? getSourceDocumentTitle(),
         webUrl: webPageContext?.url ?? window.location.href,
         webContent: webPageContext?.webContent || "",
@@ -267,6 +289,16 @@ function buildCustomActionExecutionRequest({
     modelFields,
   )
   const prompt = replaceSelectionToolbarCustomActionPromptTokens(action.prompt, promptTokens)
+  const builtInAiDiagnostics: BuiltInAiPromptDiagnostics | undefined =
+    provider.kind === "system"
+      ? {
+          ...countSelectionToolbarCustomActionPromptParts(
+            [action.systemPrompt, ...modelFields.map((field) => field.description), action.prompt],
+            promptTokens,
+          ),
+          meta: { v: 1, builtIn: isBuiltInActionId(action.id) },
+        }
+      : undefined
   const outputSchema = modelFields.map(({ name, type }) => ({ name, type }))
   const providerKey = provider.kind === "local" ? provider.config.provider : provider.id
   const model = provider.kind === "local" ? provider.config.model : undefined
@@ -285,10 +317,10 @@ function buildCustomActionExecutionRequest({
 
   return {
     analytics: {
+      provider: classifyResolvedProvider(provider),
       actionId: action.id,
       actionName: action.name,
       surface: analyticsSurface,
-      ...classifyResolvedProvider(provider),
     },
     key: stringifyExecutionRequestKey({
       actionId: action.id,
@@ -314,13 +346,13 @@ function buildCustomActionExecutionRequest({
     selectionValues: getSelectionOutputValues(action.outputSchema, promptTokens.selection),
     payload: {
       providerId: provider.id,
-      modelTier: provider.kind === "system" ? provider.modelTier : undefined,
       instructions: systemPrompt,
       prompt,
       outputSchema,
       providerOptions,
       reasoning,
       temperature,
+      builtInAiDiagnostics,
     },
   }
 }
@@ -397,10 +429,7 @@ export function useCustomActionExecution({
       action_id: request.analytics.actionId,
       action_name: request.analytics.actionName,
     }
-    const providerAnalytics: FeatureProviderAnalytics = {
-      provider: request.analytics.provider,
-      backend_kind: request.analytics.backend_kind,
-    }
+    const providerAnalytics = request.analytics.provider
 
     const run = async () => {
       setIsRunning(true)

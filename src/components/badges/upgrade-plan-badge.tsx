@@ -12,20 +12,25 @@ const UPGRADE_TOOLTIP_KEYS = {
 /**
  * The plan an account lacks for a Built-in AI option: a badge with the plan's
  * name that leads to pricing. The server decides which plan, if any (the
- * tier's `upgradeTo`), so an account that can already run the option gets none.
+ * tier's `upgradeTo`), so an account that can already run the option gets no
+ * upgrade badge. An advanced model's row then shows a plain Ultra `PlanBadge`
+ * instead (`getProviderPlanBadge`).
  */
 export function UpgradePlanBadge({
   plan,
   tooltipContainer,
+  tooltipPositionerClassName,
 }: {
   plan: HostedAiUpgradePlan
   tooltipContainer?: ComponentProps<typeof PlanBadge>["tooltipContainer"]
+  tooltipPositionerClassName?: string
 }) {
   return (
     <PlanBadge
       plan={plan}
       upgradeTooltip={i18n.t(UPGRADE_TOOLTIP_KEYS[plan])}
       tooltipContainer={tooltipContainer}
+      tooltipPositionerClassName={tooltipPositionerClassName}
     />
   )
 }

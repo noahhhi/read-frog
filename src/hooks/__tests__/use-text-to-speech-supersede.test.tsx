@@ -65,7 +65,7 @@ describe("useTextToSpeech superseded runs", () => {
     detectLanguageMock.mockResolvedValue("eng")
     const started: string[] = []
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         return data.text === "A"
           ? slowFetch.promise
           : { ok: true, audioBase64: data.text, contentType: "audio/mpeg" }
@@ -86,7 +86,7 @@ describe("useTextToSpeech superseded runs", () => {
     await waitFor(() =>
       expect(
         sendMessageMock.mock.calls.some(
-          ([type, data]) => type === "edgeTtsSynthesize" && data.text === "A",
+          ([type, data]) => type === "ttsSynthesize" && data.text === "A",
         ),
       ).toBe(true),
     )
@@ -112,7 +112,7 @@ describe("useTextToSpeech superseded runs", () => {
     const slowFetch = deferred<{ ok: false; error: { code: string; message: string } }>()
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         return data.text === "A"
           ? slowFetch.promise
           : { ok: true, audioBase64: data.text, contentType: "audio/mpeg" }
@@ -130,7 +130,7 @@ describe("useTextToSpeech superseded runs", () => {
     await waitFor(() =>
       expect(
         sendMessageMock.mock.calls.some(
-          ([type, data]) => type === "edgeTtsSynthesize" && data.text === "A",
+          ([type, data]) => type === "ttsSynthesize" && data.text === "A",
         ),
       ).toBe(true),
     )
@@ -149,7 +149,7 @@ describe("useTextToSpeech failures", () => {
   it("reports a failed run with a toast, unless it is a quiet one nobody pressed for", async () => {
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type) =>
-      type === "edgeTtsSynthesize"
+      type === "ttsSynthesize"
         ? { ok: false, error: { code: "NETWORK_ERROR", message: "offline" } }
         : undefined,
     )
@@ -164,6 +164,116 @@ describe("useTextToSpeech failures", () => {
     await act(async () => {
       await expect(result.current.play("B", ttsConfig)).rejects.toThrow("offline")
     })
-    expect(toastManager.add).toHaveBeenCalledOnce()
+    expect(toastManager.add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: "speak.failedToGenerateSpeech" }),
+    )
+  })
+
+  it("does not emit unhandledRejection when a prefetched chunk rejects after the active chunk fails", async () => {
+    const longText = "Hello world. ".repeat(200)
+    const secondChunkFetch = deferred<{ ok: false; error: { code: string; message: string } }>()
+    let synthCount = 0
+
+    detectLanguageMock.mockResolvedValue("eng")
+    sendMessageMock.mockImplementation(async (type) => {
+      if (type === "ttsSynthesize") {
+        synthCount += 1
+        if (synthCount === 1) {
+          return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
+        }
+        return secondChunkFetch.promise
+      }
+      if (type === "ttsPlaybackStart") {
+        throw new Error(
+          "A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received",
+        )
+      }
+      return undefined
+    })
+
+    const unhandledRejections: unknown[] = []
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason)
+    }
+    process.on("unhandledRejection", onUnhandledRejection)
+
+    try {
+      const { result } = renderHook(() => useTextToSpeech(), { wrapper })
+      await act(async () => {
+        await expect(result.current.play(longText, ttsConfig)).rejects.toThrow(
+          "message channel closed",
+        )
+      })
+
+      secondChunkFetch.resolve({ ok: false, error: { code: "NETWORK_ERROR", message: "offline" } })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(synthCount).toBe(2)
+      expect(unhandledRejections).toEqual([])
+    } finally {
+      process.off("unhandledRejection", onUnhandledRejection)
+    }
+  })
+
+  it("still surfaces a prefetched next chunk error when playback reaches it", async () => {
+    const longText = "Hello world. ".repeat(200)
+    let synthCount = 0
+
+    detectLanguageMock.mockResolvedValue("eng")
+    sendMessageMock.mockImplementation(async (type) => {
+      if (type === "ttsSynthesize") {
+        synthCount += 1
+        if (synthCount === 1) {
+          return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
+        }
+        return { ok: false, error: { code: "NETWORK_ERROR", message: "chunk-2 offline" } }
+      }
+      if (type === "ttsPlaybackStart") {
+        return { ok: true }
+      }
+      return undefined
+    })
+
+    const { result } = renderHook(() => useTextToSpeech(), { wrapper })
+    await act(async () => {
+      await expect(result.current.play(longText, ttsConfig)).rejects.toThrow("chunk-2 offline")
+    })
+    expect(synthCount).toBe(2)
+  })
+
+  it("stops the failed request and explains a closed player in plain words", async () => {
+    detectLanguageMock.mockResolvedValue("eng")
+    let startedRequestId: string | undefined
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type === "ttsSynthesize") {
+        return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
+      }
+      if (type === "ttsPlaybackStart") {
+        startedRequestId = data.requestId
+        throw new Error(
+          "A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received",
+        )
+      }
+      return undefined
+    })
+    const { toastManager } = await import("@/components/ui/base-ui/toast")
+
+    const { result } = renderHook(() => useTextToSpeech(), { wrapper })
+    await act(async () => {
+      await expect(result.current.play("Hello world", ttsConfig)).rejects.toThrow(
+        "message channel closed",
+      )
+    })
+
+    expect(startedRequestId).toEqual(expect.any(String))
+    expect(sendMessageMock).toHaveBeenCalledWith("ttsPlaybackStop", {
+      requestId: startedRequestId,
+    })
+    expect(toastManager.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "speak.failedToGenerateSpeech",
+        description: "Audio playback was interrupted. Please try again.",
+      }),
+    )
   })
 })

@@ -2,8 +2,10 @@ import type { GuideDictionaryNotebaseCompletionInput } from "@/utils/guide/dicti
 import { browser } from "#imports"
 import { env } from "@/env"
 import { markGuideDictionaryNotebaseCompleted } from "@/utils/guide/dictionary-notebase"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
+
+const log = createLogger("background/new-user-guide")
 
 let lastIsPinned = false
 
@@ -13,6 +15,15 @@ export function newUserGuide() {
 }
 
 export async function guidePinExtension() {
+  // Safari can't say whether the button is on the toolbar, and has no pinning:
+  // it puts an enabled extension's button there by default. Answering "pinned"
+  // lets the website's guide move on instead of waiting for a pin that can't
+  // happen.
+  if (typeof browser.action.getUserSettings !== "function") {
+    onMessage("getPinState", () => true)
+    return
+  }
+
   onMessage("getPinState", async () => {
     const { isOnToolbar } = await browser.action.getUserSettings()
     return isOnToolbar
@@ -36,7 +47,12 @@ async function checkPinnedAndNotify() {
     { url: env.WXT_OFFICIAL_SITE_ORIGINS.map((origin: string) => `${origin}/*`) },
     (tabs) => {
       for (const tab of tabs) {
-        void sendMessage("pinStateChanged", { isPinned: isOnToolbar }, tab.id)
+        // Every service worker start sends this again, and a site tab with no
+        // content script (after an update, or discarded) has no receiver: routine,
+        // so kept out of the local log.
+        void sendMessage("pinStateChanged", { isPinned: isOnToolbar }, tab.id).catch((error) => {
+          log.debug("Failed to notify pin state", { error })
+        })
       }
     },
   )
@@ -67,7 +83,7 @@ async function notifyGuideDictionaryNotebaseStateChanged(state: { completed: boo
     }
 
     void sendMessage("guideDictionaryNotebaseStateChanged", state, tab.id).catch((error) => {
-      logger.warn("[NewUserGuide] Failed to notify guide dictionary Notebase state", error)
+      log.warn("Failed to notify guide dictionary Notebase state", { error })
     })
   }
 }

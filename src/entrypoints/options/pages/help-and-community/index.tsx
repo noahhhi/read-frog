@@ -3,8 +3,10 @@ import {
   IconBrandDiscord,
   IconBrandWechat,
   IconBug,
+  IconFileExport,
   IconMail,
   IconMessageCircle,
+  IconRoute,
 } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import wechatAccountImage from "@/assets/wechat-account.jpg"
@@ -18,14 +20,15 @@ import {
 } from "@/components/ui/base-ui/fluid-card"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/base-ui/hover-card"
 import { env } from "@/env"
+import { useExportDiagnostics } from "@/hooks/use-export-diagnostics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
 
-const SUPPORT_EMAIL = "contact@readfrog.app"
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
 
 /**
@@ -77,6 +80,7 @@ function WechatCard({ index }: { index?: number }) {
 export function HelpAndCommunityPage() {
   const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
   const locale = resolveUiLocale(uiLanguage)
+  const exportDiagnostics = useExportDiagnostics()
 
   return (
     <PageLayout
@@ -123,7 +127,7 @@ export function HelpAndCommunityPage() {
           </FluidCard>
 
           <FluidCard
-            // The portal's own root is the feedback board; `roadmap` keeps its sidebar entry.
+            // The portal's own root is the feedback board.
             href={buildFeaturebasePortalUrl({ destination: "feedback", locale })}
             external
             label={i18n.t("options.helpAndCommunity.featureRequest.title")}
@@ -140,6 +144,28 @@ export function HelpAndCommunityPage() {
           </FluidCard>
 
           <FluidCard
+            href={buildFeaturebasePortalUrl({ destination: "roadmap", locale })}
+            external
+            label={i18n.t("options.helpAndCommunity.roadmap.title")}
+          >
+            <FluidCardHeader>
+              <FluidCardMedia icon={IconRoute} />
+              <FluidCardTitle>{i18n.t("options.helpAndCommunity.roadmap.title")}</FluidCardTitle>
+              <FluidCardDescription>
+                {i18n.t("options.helpAndCommunity.roadmap.description")}
+              </FluidCardDescription>
+            </FluidCardHeader>
+          </FluidCard>
+        </FluidCardGroup>
+      </ConfigSection>
+
+      <ConfigSection
+        title={i18n.t("options.helpAndCommunity.troubleshooting.title")}
+        titleClassName="border-b-0"
+      >
+        {/* A bug report sits beside the export: the export is what the report wants attached. */}
+        <FluidCardGroup columns={2}>
+          <FluidCard
             href={buildFeaturebasePortalUrl({ destination: "tickets", locale })}
             external
             label={i18n.t("options.helpAndCommunity.bugReport.title")}
@@ -149,6 +175,22 @@ export function HelpAndCommunityPage() {
               <FluidCardTitle>{i18n.t("options.helpAndCommunity.bugReport.title")}</FluidCardTitle>
               <FluidCardDescription>
                 {i18n.t("options.helpAndCommunity.bugReport.description")}
+              </FluidCardDescription>
+            </FluidCardHeader>
+          </FluidCard>
+
+          <FluidCard
+            onClick={() => exportDiagnostics.mutate()}
+            disabled={exportDiagnostics.isPending}
+            label={i18n.t("options.helpAndCommunity.diagnostics.title")}
+          >
+            <FluidCardHeader>
+              <FluidCardMedia icon={IconFileExport} />
+              <FluidCardTitle>
+                {i18n.t("options.helpAndCommunity.diagnostics.title")}
+              </FluidCardTitle>
+              <FluidCardDescription>
+                {i18n.t("options.helpAndCommunity.diagnostics.description")}
               </FluidCardDescription>
             </FluidCardHeader>
           </FluidCard>

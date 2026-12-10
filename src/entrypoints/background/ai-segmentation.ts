@@ -2,7 +2,7 @@ import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { db } from "@/utils/db/dexie/db"
 import { Sha256Hex } from "@/utils/hash"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { getSubtitlesSegmentationPrompt } from "@/utils/prompts/subtitles-segmentation"
 import {
   canProviderRefGenerateText,
@@ -10,6 +10,8 @@ import {
 } from "@/utils/providers/provider-ref"
 import { parseSimplifiedVttToFragments } from "@/utils/subtitles/processor/ai-segmentation"
 import { generateTextForProviderRef } from "./background-stream"
+
+const log = createLogger("background/ai-segmentation")
 
 const VTT_CODE_BLOCK_RE = /```vtt\n?/g
 const CODE_BLOCK_RE = /```\n?/g
@@ -41,6 +43,16 @@ function cleanVttResponse(text: string): string {
   return cleaned
 }
 
+/** How many cues the subtitle JSON holds, or nothing when it is not a list of them. */
+function countCues(jsonContent: string): number | undefined {
+  try {
+    const cues: unknown = JSON.parse(jsonContent)
+    return Array.isArray(cues) && cues.length > 0 ? cues.length : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Run AI segmentation on JSON subtitle content
  */
@@ -65,7 +77,7 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
   const cached = await db.aiSegmentationCache.get(cacheKey)
   if (cached) {
     if (parseSimplifiedVttToFragments(cached.result).length > 0) {
-      logger.info("[Background] AI subtitle segmentation cache hit")
+      log.debug("AI subtitle segmentation cache hit")
       return cached.result
     }
     // Entry written before results were parse-checked; drop it and regenerate
@@ -73,7 +85,7 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
     await db.aiSegmentationCache.delete(cacheKey)
   }
 
-  const { systemPrompt, prompt } = getSubtitlesSegmentationPrompt(jsonContent)
+  const { systemPrompt, prompt, diagnostics } = getSubtitlesSegmentationPrompt(jsonContent)
 
   try {
     const segmentedVtt = await generateTextForProviderRef({
@@ -81,9 +93,15 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
       // Its own route, not videoSubtitles: segmentation emits a whole WebVTT
       // block and needs the wider output budget that route reserves.
       hostedFeature: "videoSubtitlesSegmentation",
-      instructions: systemPrompt,
+      // One block: the system prompt never changes, so a BYOK Claude request
+      // caches it for the video's next chunk (see `InstructionBlocks`).
+      instructions: [systemPrompt],
       prompt,
       requestId: getRandomUUID(),
+      builtInAiDiagnostics: {
+        ...diagnostics,
+        meta: { v: 1, task: "segmentation", cues: countCues(jsonContent) },
+      },
     })
 
     const result = cleanVttResponse(segmentedVtt)
@@ -101,10 +119,10 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
       createdAt: new Date(),
     })
 
-    logger.info("[Background] AI subtitle segmentation completed")
+    log.debug("AI subtitle segmentation completed")
     return result
   } catch (error) {
-    logger.error("[Background] AI subtitle segmentation failed:", error)
+    log.error("AI subtitle segmentation failed", { error })
     throw error
   }
 }

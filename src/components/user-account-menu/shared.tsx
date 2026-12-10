@@ -15,6 +15,7 @@ import {
 } from "@/utils/auth/host-permission"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { openInNewTab } from "@/utils/navigation"
 import { orpc } from "@/utils/orpc/client"
 import { cn } from "@/utils/styles/utils"
 
@@ -50,13 +51,19 @@ function showGrantAccessToast(anchor: HTMLElement | null, onGrant: () => void) {
     // Down, not up. The account row sits at the top edge of the popup, so the
     // default "above the anchor" has nowhere to render.
     ...(anchor && { positionerProps: { anchor, side: "bottom" as const, sideOffset: 6 } }),
-    actionProps: {
-      children: i18n.t("account.grantAccess"),
-      onClick: () => {
-        manager.close(toastId)
-        onGrant()
-      },
-    },
+    // Safari grants nothing through `permissions.request`: asked for one site it
+    // answers yes without asking the user or granting it. There the user allows
+    // the site in Safari itself, so the toast offers no button that does nothing.
+    actionProps:
+      import.meta.env.BROWSER === "safari"
+        ? undefined
+        : {
+            children: i18n.t("account.grantAccess"),
+            onClick: () => {
+              manager.close(toastId)
+              onGrant()
+            },
+          },
   })
 }
 
@@ -83,11 +90,11 @@ function getUserInitials(name: string | null | undefined) {
 }
 
 export function openLogIn() {
-  window.open(`${env.WXT_WEBSITE_URL}/log-in`, "_blank")
+  void openInNewTab(`${env.WXT_WEBSITE_URL}/log-in`)
 }
 
 export function openWebApp() {
-  window.open(`${env.WXT_WEBSITE_URL}/home`, "_blank")
+  void openInNewTab(`${env.WXT_WEBSITE_URL}/home`)
 }
 
 export function useUserAccountMenu() {
@@ -175,6 +182,11 @@ export function useUserAccountMenu() {
  * a different sign-in would keep showing the previous account's plan until the
  * entry went stale. Suffixing leaves `orpc.billing.key()` invalidation
  * prefix-matching intact.
+ *
+ * Read again whenever the page comes back into view, fresh or not: someone who
+ * pays on the website returns to a page that is still open, and it would keep
+ * showing Free, its upgrade badges and the features they lock, for up to the
+ * five minutes of `staleTime`.
  */
 function useAccountPlanQuery(userId: string | undefined) {
   return useQuery(
@@ -183,6 +195,7 @@ function useAccountPlanQuery(userId: string | undefined) {
       enabled: userId !== undefined,
       retry: false,
       staleTime: 5 * 60_000,
+      refetchOnWindowFocus: "always",
       meta: { suppressToast: true },
     }),
   )

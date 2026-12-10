@@ -1,6 +1,7 @@
 // The styles a page gets for annotations: a ::highlight() rule for the marks
 // and a ladder of line-heights the glosses can ask for. Both go in the host
-// document through adoptedStyleSheets, as the translation preset styles do,
+// document (and the shadow root of an annotated block that sits in one)
+// through adoptedStyleSheets, as the translation preset styles do,
 // never as inline styles: page translation's mutation observer watches
 // `style` on host blocks, and a data attribute is not a record it sees.
 
@@ -20,6 +21,10 @@ export const UNDERLINE_OFFSET_PX = 3
 export const GLOSS_GAP_PX = 1
 export const GLOSS_FONT_PX = 11
 export const GLOSS_LINE_PX = 13
+/** The side of the layer's scale probe, in the layer's own px. */
+export const SCALE_PROBE_PX = 100
+/** The side of the layer's hit probe, in the layer's own px. */
+export const HIT_PROBE_PX = 4
 
 /** The ladder's rungs, in tenths of the font size: 1.4 to 4.0. */
 export const LEADING_LADDER_MIN = 14
@@ -42,21 +47,23 @@ export function buildAnnotationDocumentCss(): string {
 
 let documentSheet: CSSStyleSheet | null = null
 
-export function ensureAnnotationDocumentStyles(): void {
+/**
+ * Into the document, or into the shadow root an annotated block sits in: the
+ * document's styles stop at a shadow root, marks and line-heights alike.
+ */
+export function ensureAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
   if (!documentSheet) {
     documentSheet = new CSSStyleSheet()
     documentSheet.replaceSync(buildAnnotationDocumentCss())
   }
-  if (!document.adoptedStyleSheets.includes(documentSheet)) {
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentSheet]
+  if (!root.adoptedStyleSheets.includes(documentSheet)) {
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, documentSheet]
   }
 }
 
-export function removeAnnotationDocumentStyles(): void {
+export function removeAnnotationDocumentStyles(root: Document | ShadowRoot = document): void {
   if (!documentSheet) return
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-    (sheet) => sheet !== documentSheet,
-  )
+  root.adoptedStyleSheets = root.adoptedStyleSheets.filter((sheet) => sheet !== documentSheet)
 }
 
 /**
@@ -73,6 +80,33 @@ export const LAYER_CSS = `
   height: 0;
   pointer-events: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+/* A box of known size, never drawn: its client rect tells how much a zoom or
+   a scale on an ancestor magnifies the layer (see layer.ts). Above the host,
+   where it cannot make the page scroll further. */
+.probe {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: ${SCALE_PROBE_PX}px;
+  height: ${SCALE_PROBE_PX}px;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Never drawn, and hit-testable only for the length of one hit test (see
+   layer.ts), which tells whether an overlay is drawn over the layer. */
+.hit {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: ${HIT_PROBE_PX}px;
+  height: ${HIT_PROBE_PX}px;
+  opacity: 0;
+  pointer-events: auto;
+}
+.hit.on {
+  display: block;
 }
 .a {
   position: absolute;

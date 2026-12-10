@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react"
 import type { Theme } from "@/types/config/theme"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { PlanBadge } from "@/components/badges/plan-badge"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
-import ProviderIcon from "@/components/provider-icon"
 import {
   Select,
   SelectContent,
@@ -13,20 +13,35 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { isLLMProviderConfig, isPureTranslateProviderConfig } from "@/types/config/provider"
+import { getHostedAiModelUnavailableReason } from "@/utils/hosted-ai/model-errors"
 import { i18n } from "@/utils/i18n"
 import {
-  getProviderLogo,
+  getBuiltInAiAlternativeNames,
+  getBuiltInAiUnavailability,
   getProviderName,
+  getProviderPlanBadge,
   isProviderSelectorOptionDisabled,
   isSystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
+import { cn } from "@/utils/styles/utils"
 import { useTheme } from "../providers/theme-provider"
+import { ProviderOptionIcon } from "./model-icon"
+import { ModelUnavailableIcon } from "./model-unavailable-icon"
 
 type ProviderSelectorLabelKey =
   | "translateService.builtInModels"
   | "translateService.llmModels"
   | "translateService.normalTranslator"
 type ProviderSelectorTriggerSize = ComponentProps<typeof SelectTrigger>["size"]
+/**
+ * Where a row's tooltips portal to, and the classes for their positioner: the
+ * menu's own `container` and `positionerClassName`, so that inside the
+ * selection popover they paint on its overlay layer, not under it.
+ */
+interface TooltipLayer {
+  container?: ComponentProps<typeof UpgradePlanBadge>["tooltipContainer"]
+  positionerClassName?: string
+}
 
 export interface ProviderSelectorGroup {
   labelKey: ProviderSelectorLabelKey
@@ -60,37 +75,130 @@ export function getProviderSelectorGroups(
       !isSystemProviderSelectorItem(provider) && isPureTranslateProviderConfig(provider),
   )
 
-  // Built-in models sit last: the user's own configured providers are the
-  // primary choice, the hosted fallback the closing offer.
+  // Built-in models lead, then machine translators, then the user's own LLM providers.
   const groups: ProviderSelectorGroup[] = [
-    { labelKey: "translateService.llmModels", providers: llmProviders },
-    { labelKey: "translateService.normalTranslator", providers: pureTranslateProviders },
     { labelKey: "translateService.builtInModels", providers: builtInProviders },
+    { labelKey: "translateService.normalTranslator", providers: pureTranslateProviders },
+    { labelKey: "translateService.llmModels", providers: llmProviders },
   ]
 
   return groups.filter((group) => group.providers.length > 0)
 }
 
-function ProviderOptionContent({
+/**
+ * Why a Built-in AI option cannot run and what to pick instead, or undefined
+ * when it can. `providers` is the whole menu, which the alternatives come from.
+ */
+function getUnavailableReason(
+  provider: ProviderSelectorOption,
+  providers: readonly ProviderSelectorOption[],
+): string | undefined {
+  const unavailability = getBuiltInAiUnavailability(provider)
+  if (!unavailability) {
+    return undefined
+  }
+  return getHostedAiModelUnavailableReason(
+    getProviderName(provider),
+    unavailability,
+    getBuiltInAiAlternativeNames(provider, providers),
+  )
+}
+
+/** One option's row in a provider menu: its icon and name, then why it cannot run and its plan badge. */
+export function ProviderOptionContent({
   provider,
+  providers,
   theme,
-  tooltipContainer,
+  tooltipLayer,
 }: {
   provider: ProviderSelectorOption
+  providers: readonly ProviderSelectorOption[]
   theme: Theme
-  tooltipContainer?: ComponentProps<typeof UpgradePlanBadge>["tooltipContainer"]
+  tooltipLayer?: TooltipLayer
 }) {
-  const upgradeTo = isSystemProviderSelectorItem(provider) ? provider.upgradeTo : undefined
+  const planBadge = getProviderPlanBadge(provider)
+  const unavailableReason = getUnavailableReason(provider, providers)
 
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-      <ProviderIcon
-        logo={getProviderLogo(provider, theme)}
-        name={getProviderName(provider)}
-        size="sm"
+      <ProviderOptionIcon
+        provider={provider}
+        theme={theme}
+        textClassName={cn(unavailableReason && "text-muted-foreground")}
       />
-      {upgradeTo && <UpgradePlanBadge plan={upgradeTo} tooltipContainer={tooltipContainer} />}
+      {(unavailableReason || planBadge) && (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Still selectable: picking it is the user's call, and it fails with this reason when it runs. */}
+          {unavailableReason && (
+            <ModelUnavailableIcon
+              reason={unavailableReason}
+              tooltipContainer={tooltipLayer?.container}
+              tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+            />
+          )}
+          {planBadge &&
+            (planBadge.upgrade ? (
+              <UpgradePlanBadge
+                plan={planBadge.plan}
+                tooltipContainer={tooltipLayer?.container}
+                tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+              />
+            ) : (
+              <PlanBadge plan={planBadge.plan} />
+            ))}
+        </div>
+      )}
     </div>
+  )
+}
+
+function ProviderSelectValue({
+  providers,
+  placeholder,
+  needsReselect,
+  theme,
+  triggerNameClassName,
+  tooltipLayer,
+}: {
+  providers: readonly ProviderSelectorOption[]
+  placeholder?: string
+  needsReselect: boolean
+  theme: Theme
+  triggerNameClassName?: string
+  tooltipLayer?: TooltipLayer
+}) {
+  return (
+    // The trigger clamps its value to one line with overflow hidden, which
+    // would clip a model icon's frog where it overhangs the circle. The name
+    // still truncates: it does so itself, given the room to shrink.
+    <SelectValue placeholder={placeholder} className="min-w-0 overflow-visible!">
+      {(provider: ProviderSelectorOption | null) => {
+        if (!provider) {
+          return needsReselect ? (
+            <span className="truncate text-destructive">{i18n.t("configReference.reselect")}</span>
+          ) : (
+            placeholder
+          )
+        }
+        const unavailableReason = getUnavailableReason(provider, providers)
+        return (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ProviderOptionIcon
+              provider={provider}
+              theme={theme}
+              textClassName={triggerNameClassName}
+            />
+            {unavailableReason && (
+              <ModelUnavailableIcon
+                reason={unavailableReason}
+                tooltipContainer={tooltipLayer?.container}
+                tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+              />
+            )}
+          </span>
+        )
+      }}
+    </SelectValue>
   )
 }
 
@@ -106,13 +214,19 @@ export default function ProviderSelector({
 }: ProviderSelectorProps) {
   const { theme } = useTheme()
   const currentProvider = providers.find((p) => p.id === value)
+  // A stored choice none of the options match: the provider was deleted or
+  // turned off, here or on a synced device. The feature does without it when
+  // it runs (`isUsableProviderRef`), and the trigger asks for a new choice.
+  const needsReselect = value !== "" && currentProvider === undefined
   const providerGroups = getProviderSelectorGroups(providers)
 
   if (providerGroups.length > 1) {
     return (
       <GroupedSelect
+        providers={providers}
         providerGroups={providerGroups}
         currentProvider={currentProvider}
+        needsReselect={needsReselect}
         onChange={onChange}
         placeholder={placeholder}
         className={className}
@@ -128,6 +242,7 @@ export default function ProviderSelector({
     <UngroupedSelect
       providers={providers}
       currentProvider={currentProvider}
+      needsReselect={needsReselect}
       onChange={onChange}
       placeholder={placeholder}
       className={className}
@@ -140,8 +255,10 @@ export default function ProviderSelector({
 }
 
 function GroupedSelect({
+  providers,
   providerGroups,
   currentProvider,
+  needsReselect,
   onChange,
   placeholder,
   className,
@@ -150,8 +267,10 @@ function GroupedSelect({
   theme,
   selectContentProps,
 }: {
+  providers: ProviderSelectorOption[]
   providerGroups: ProviderSelectorGroup[]
   currentProvider: ProviderSelectorOption | undefined
+  needsReselect: boolean
   onChange: (id: string) => void
   placeholder?: string
   className?: string
@@ -173,16 +292,14 @@ function GroupedSelect({
       itemToStringValue={(p) => p.id}
     >
       <SelectTrigger className={className} size={triggerSize}>
-        <SelectValue placeholder={placeholder}>
-          {(provider: ProviderSelectorOption) => (
-            <ProviderIcon
-              logo={getProviderLogo(provider, theme)}
-              name={getProviderName(provider)}
-              size="sm"
-              textClassName={triggerNameClassName}
-            />
-          )}
-        </SelectValue>
+        <ProviderSelectValue
+          providers={providers}
+          placeholder={placeholder}
+          needsReselect={needsReselect}
+          theme={theme}
+          triggerNameClassName={triggerNameClassName}
+          tooltipLayer={selectContentProps}
+        />
       </SelectTrigger>
       <SelectContent {...selectContentProps}>
         {providerGroups.map((group) => (
@@ -196,8 +313,9 @@ function GroupedSelect({
               >
                 <ProviderOptionContent
                   provider={provider}
+                  providers={providers}
                   theme={theme}
-                  tooltipContainer={selectContentProps?.container}
+                  tooltipLayer={selectContentProps}
                 />
               </SelectItem>
             ))}
@@ -211,6 +329,7 @@ function GroupedSelect({
 function UngroupedSelect({
   providers,
   currentProvider,
+  needsReselect,
   onChange,
   placeholder,
   className,
@@ -221,6 +340,7 @@ function UngroupedSelect({
 }: {
   providers: ProviderSelectorOption[]
   currentProvider: ProviderSelectorOption | undefined
+  needsReselect: boolean
   onChange: (id: string) => void
   placeholder?: string
   className?: string
@@ -243,16 +363,14 @@ function UngroupedSelect({
       disabled={providers.length === 0}
     >
       <SelectTrigger className={className} size={triggerSize}>
-        <SelectValue placeholder={placeholder}>
-          {(provider: ProviderSelectorOption) => (
-            <ProviderIcon
-              logo={getProviderLogo(provider, theme)}
-              name={getProviderName(provider)}
-              size="sm"
-              textClassName={triggerNameClassName}
-            />
-          )}
-        </SelectValue>
+        <ProviderSelectValue
+          providers={providers}
+          placeholder={placeholder}
+          needsReselect={needsReselect}
+          theme={theme}
+          triggerNameClassName={triggerNameClassName}
+          tooltipLayer={selectContentProps}
+        />
       </SelectTrigger>
       <SelectContent {...selectContentProps}>
         <SelectGroup>
@@ -264,8 +382,9 @@ function UngroupedSelect({
             >
               <ProviderOptionContent
                 provider={provider}
+                providers={providers}
                 theme={theme}
-                tooltipContainer={selectContentProps?.container}
+                tooltipLayer={selectContentProps}
               />
             </SelectItem>
           ))}

@@ -1,4 +1,4 @@
-import type { LangCodeISO6393 } from "@read-frog/definitions"
+import type { LanguageTag } from "@read-frog/definitions"
 import type { GlossaryFeatureKey } from "./features"
 import type { MatchedTerm } from "./types"
 import type { AnalyticsSurface, FeatureProviderAnalytics } from "@/types/analytics"
@@ -46,8 +46,8 @@ const lastReportedAt = new Map<AnalyticsSurface, number>()
  * Terms matched and are on their way into a prompt.
  *
  * Called where the terms are RESOLVED rather than inside
- * `appendGlossaryToSystemPrompt`, even though that is the one place the block is
- * assembled, for two reasons. The assembly point runs twice per translation —
+ * `placeRequestBlocks`, even though that is the one place the block is
+ * placed, for two reasons. The assembly point runs twice per translation —
  * once on the page to derive the cache key, once in the background to build the
  * request — and the background half cannot report anything, since
  * `trackFeatureUsed` messages the background and `@webext-core/messaging` has no
@@ -72,7 +72,7 @@ const lastReportedAt = new Map<AnalyticsSurface, number>()
 export function trackGlossaryUsed(
   feature: HostedAiTextStreamRoute,
   terms: readonly MatchedTerm[],
-  targetLanguage: LangCodeISO6393,
+  targetLanguage: LanguageTag,
   provider?: FeatureProviderAnalytics,
 ): void {
   if (terms.length === 0) return

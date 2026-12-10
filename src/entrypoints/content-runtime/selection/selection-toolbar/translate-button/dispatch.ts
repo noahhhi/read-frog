@@ -8,7 +8,7 @@ import type {
   SelectionTranslationProviderRef,
   SystemProviderRef,
 } from "@/utils/providers/provider-registry"
-import { LANG_CODE_TO_EN_NAME } from "@read-frog/definitions"
+import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
 import { classifyProviderConfig, classifyResolvedProvider } from "@/utils/analytics-provider"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
@@ -18,6 +18,7 @@ import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { translateTextCore } from "@/utils/host/translate/translate-text"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
+import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
@@ -79,7 +80,7 @@ export async function translateWithTextStream({
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
-  const targetLangName = LANG_CODE_TO_EN_NAME[translateRequest.language.targetCode]
+  const targetLangName = LANGUAGE_ENGLISH_NAMES[translateRequest.language.targetCode]
   const modelName = resolveModelId(providerConfig.model)
   const reasoning = getTopLevelReasoning(providerConfig)
   const providerOptions = getProviderOptionsWithOverride(
@@ -118,7 +119,7 @@ export async function translateWithTextStream({
     classifyProviderConfig(providerConfig),
   )
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -142,7 +143,7 @@ export async function translateWithTextStream({
     {
       providerKind: "local",
       providerId,
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
       providerOptions,
       reasoning,
@@ -173,7 +174,7 @@ export async function translateWithHostedTextStream({
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
-  const targetLangName = LANG_CODE_TO_EN_NAME[translateRequest.language.targetCode]
+  const targetLangName = LANGUAGE_ENGLISH_NAMES[translateRequest.language.targetCode]
   const abortController = new AbortController()
   registerAbortController(abortController)
 
@@ -206,7 +207,7 @@ export async function translateWithHostedTextStream({
     throw new DOMException("aborted", "AbortError")
   }
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt, diagnostics } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -230,11 +231,11 @@ export async function translateWithHostedTextStream({
     {
       providerKind: "system",
       providerId: provider.id,
-      modelTier: provider.modelTier,
       requestId: getRandomUUID(),
       hostedFeature: "selectionTranslation",
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
+      builtInAiDiagnostics: getTranslationDiagnostics("selectionTranslation", diagnostics, 1),
     },
     {
       signal: abortController.signal,
@@ -269,6 +270,11 @@ export async function translateWithStandardProvider({
     glossaryEnabled: translateRequest.glossaryEnabled,
     extraHashTags: ["selectionTranslation"],
     webPageContext,
+    // Selection.toString() only puts a newline where the page shows a line
+    // break (a <br>, a new block, a pre-wrap newline), so every one is
+    // structure. Google's transport collapses unprotected newlines, and on
+    // the resulting run-on text its zh-TW model can stop mid-text (#2466).
+    preserveLineBreaks: true,
   })
 
   return translatedText

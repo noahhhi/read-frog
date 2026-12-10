@@ -87,6 +87,10 @@ const llmProviderConfigSchemaList = [
     model: createProviderModelSchema<"jalapenocloud">("jalapenocloud"),
   }),
   baseOpenAICompatibleLLMProviderConfigSchema.extend({
+    provider: z.literal("ifapi"),
+    model: createProviderModelSchema<"ifapi">("ifapi"),
+  }),
+  baseOpenAICompatibleLLMProviderConfigSchema.extend({
     provider: z.literal("siliconflow"),
     model: createProviderModelSchema<"siliconflow">("siliconflow"),
   }),
@@ -236,6 +240,9 @@ export const apiProviderConfigItemSchema = z.discriminatedUnion(
 )
 export const providerConfigItemSchema = z.discriminatedUnion("provider", providerConfigSchemaList)
 
+// A provider is known by its id. Names need not be unique: two devices can
+// each add a provider of the same name, and settings sync keeps both. The
+// options page still steers a provider made by hand away from a taken name.
 export const providersConfigSchema = z
   .array(providerConfigItemSchema)
   .superRefine((providers, ctx) => {
@@ -249,18 +256,6 @@ export const providersConfigSchema = z
         })
       }
       idSet.add(provider.id)
-    })
-
-    const nameSet = new Set<string>()
-    providers.forEach((provider, index) => {
-      if (nameSet.has(provider.name)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate provider name "${provider.name}"`,
-          path: [index, "name"],
-        })
-      }
-      nameSet.add(provider.name)
     })
   })
 export type ProvidersConfig = z.infer<typeof providersConfigSchema>

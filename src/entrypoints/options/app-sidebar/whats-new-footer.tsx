@@ -1,8 +1,10 @@
-import { Icon } from "@iconify/react"
+import { IconExternalLink } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useState } from "react"
 import { BlogPostTypeBadge } from "@/components/badges/blog-post-type-badge"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { rss } from "@/components/icons/animated/defs"
 import {
   Popover,
   PopoverContent,
@@ -25,6 +27,7 @@ import {
 } from "@/utils/blog"
 import { i18n } from "@/utils/i18n"
 import { version } from "../../../../package.json"
+import { useGiftDialogHoldsWhatsNew } from "../pages/gift/use-gift-status"
 
 export function WhatsNewFooter() {
   const queryClient = useQueryClient()
@@ -32,6 +35,7 @@ export function WhatsNewFooter() {
   const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
   const blogLocale = getBlogLocaleFromUILanguage(uiLanguage)
   const plan = useResolvedAccountPlan()
+  const giftDialogHolds = useGiftDialogHoldsWhatsNew()
 
   const { data: lastViewedDate, isFetched: isLastViewedDateFetched } = useQuery({
     queryKey: ["last-viewed-blog-date"],
@@ -80,10 +84,13 @@ export function WhatsNewFooter() {
   const holdsPromotionBack =
     latestBlogPost?.type === "promotion" &&
     (plan === undefined || plan === "pro" || plan === "ultra")
+  // The gift dialog opens once ever; when it does, What's New waits for the next visit
+  // rather than stacking on it, and it holds off until the gift status says.
   const shouldAutoOpenPopover =
     isLastViewedDateFetched &&
     isLatestBlogPostFetched &&
     !holdsPromotionBack &&
+    !giftDialogHolds &&
     hasNewBlogPost(lastViewedDate ?? null, latestBlogPostDate)
 
   useEffect(() => {
@@ -128,7 +135,7 @@ export function WhatsNewFooter() {
               />
             }
           >
-            <Icon icon="tabler:rss" />
+            <AnimatedIcon icon={rss} />
             <span>{i18n.t("options.whatsNew.title")}</span>
           </PopoverTrigger>
         </SidebarMenuItem>
@@ -185,9 +192,8 @@ export function WhatsNewFooter() {
             >
               <span className="min-w-0">
                 {latestBlogPost.title}
-                <Icon
+                <IconExternalLink
                   aria-hidden="true"
-                  icon="tabler:external-link"
                   className="ml-1 inline size-[1em] align-[-0.125em] text-muted-foreground transition-colors group-hover:text-foreground"
                 />
               </span>

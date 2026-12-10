@@ -1,0 +1,117 @@
+import type { SyncJson } from "./format"
+
+/**
+ * How a value another device wrote in an older way is read now, as upgrading
+ * never writes to the cloud. A config migration that changes how a
+ * synced value is stored, or swaps a value the user had for another, registers
+ * one here, so that what the cloud holds reads the way the migrated config
+ * does. Both the records a pull brings and the base the device compares its
+ * config with go through it first, so a value only the migration changed is
+ * never taken for one the user changed, and never pushed.
+ *
+ * See `src/utils/config/migration-scripts/SYNC.md` for when a migration needs one.
+ */
+export interface ReadConversion {
+  kind: string
+  field: string
+  /**
+   * When the migration was written (ms since epoch): a moment already past,
+   * never a planned release date (SYNC.md). A value last changed before then
+   * is converted: it was there when the migration ran. One changed later is
+   * the user's own choice, made knowing the new values, and is kept. Leave it
+   * out to convert every value (a value written the old way means the same
+   * whenever it was written).
+   */
+  releasedAt?: number
+  /**
+   * The value as this build reads it; undefined for no value. `record` is the
+   * record as the cloud has it, every field as written, with this build's
+   * defaults under it for a record every device starts with
+   * (`ConvertedRecord`): a conversion may go by its id, by a field that never
+   * changes once the record is made (a provider's type), and by the old
+   * value; not by another field that can.
+   */
+  convert: (value: SyncJson, record: ConvertedRecord) => SyncJson | undefined
+}
+
+/**
+ * A record as a conversion sees it: as the cloud has it. Of a record every
+ * device starts with (a built-in action, a default provider), the cloud keeps
+ * only what differs from the defaults, which leaves out what tells its fields
+ * (a default provider's type): `data` has this build's defaults under the
+ * cloud's values.
+ */
+export interface ConvertedRecord {
+  id: string
+  data: Readonly<Record<string, SyncJson>>
+  fieldTimes: Readonly<Record<string, string>>
+}
+
+/**
+ * A conversion added here stays for good, however old its migration: a
+ * value written the old way stays in the cloud until someone changes that
+ * field or the record goes up whole, which may be never, and every device
+ * that reads it needs the conversion. Like a migration, each one names its
+ * values itself, so a later change of a default cannot change what it reads.
+ */
+export const READ_CONVERSIONS: readonly ReadConversion[] = [
+  // v144-to-v145: a fallback voice on an English-only old default.
+  {
+    kind: "setting",
+    field: "value",
+    releasedAt: Date.parse("2026-12-08T00:00:00.000Z"),
+    convert: (value, record) =>
+      record.id === "tts.defaultVoice" &&
+      (value === "en-US-GuyNeural" || value === "en-US-DavisNeural")
+        ? "en-US-AndrewMultilingualNeural"
+        : value,
+  },
+]
+
+interface ConvertibleRecord extends ConvertedRecord {
+  kind: string
+  /**
+   * Of a record every device starts with: this build's defaults, which a
+   * conversion sees under the cloud's values. Only the values the cloud has
+   * are converted.
+   */
+  defaults?: Readonly<Record<string, SyncJson>>
+}
+
+/**
+ * The record's data as this build reads it. The record itself is left as it is.
+ *
+ * `asMigrated` converts every value, whenever it was changed: what this
+ * build's migrations made of the value on a device that had it. A value the
+ * user chose after a migration's release is still theirs, but a device whose
+ * migration replaced it did not choose otherwise, so it takes the user's
+ * value back rather than pushing its own.
+ */
+export function readRecordData(
+  record: ConvertibleRecord,
+  conversions: readonly ReadConversion[] = READ_CONVERSIONS,
+  { asMigrated = false }: { asMigrated?: boolean } = {},
+): Record<string, SyncJson> {
+  let data: Record<string, SyncJson> = record.data
+  const seen = record.defaults ? { ...record.defaults, ...record.data } : record.data
+  for (const conversion of conversions) {
+    if (conversion.kind !== record.kind || !Object.hasOwn(data, conversion.field)) continue
+    if (conversion.releasedAt !== undefined && !asMigrated) {
+      const changedAt = Date.parse(record.fieldTimes[conversion.field] ?? "")
+      // A value with no time of its own counts as from before.
+      if (Number.isFinite(changedAt) && changedAt >= conversion.releasedAt) continue
+    }
+    const converted = conversion.convert(data[conversion.field]!, {
+      id: record.id,
+      data: seen,
+      fieldTimes: record.fieldTimes,
+    })
+    data = { ...data }
+    if (converted === undefined) {
+      delete data[conversion.field]
+    } else {
+      data[conversion.field] = converted
+    }
+  }
+  return data
+}

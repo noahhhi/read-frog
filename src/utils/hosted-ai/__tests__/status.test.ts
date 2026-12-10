@@ -11,10 +11,13 @@ vi.mock("@/utils/i18n", () => ({
 import {
   formatHostedAiResetAtLocal,
   getHostedAiCreditForFeature,
+  getHostedAiModelVerdict,
   getHostedAiPools,
   getHostedAiTierDescription,
   getHostedAiTierStatus,
+  isHostedAiTierBlocked,
 } from "../status"
+import { DEPRECATED_STATUS_FIELDS, testHostedAiModels } from "./test-models"
 
 const ALL_FEATURES: HostedAiFeature[] = ["pageTranslation", "customAction", "noteSuggestion"]
 
@@ -24,7 +27,6 @@ function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
     available: true,
     unavailableReason: null,
     upgradeTo: null,
-    requiresUltra: false,
     modelRevision: "normal-r7",
     ...overrides,
   }
@@ -32,16 +34,30 @@ function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
 
 function featureMap(
   entry: (feature: HostedAiFeature) => Record<"normal" | "advance", HostedAiTierStatus>,
-): HostedAiStatus["features"] {
+): HostedAiStatus["featureStatus"] {
   return Object.fromEntries(
     ALL_FEATURES.map((feature) => [feature, entry(feature)]),
-  ) as HostedAiStatus["features"]
+  ) as HostedAiStatus["featureStatus"]
 }
 
 describe("hosted AI status presentation", () => {
+  it("reports no tier status for a feature the status has no entry for", () => {
+    // PDF translation draws on the credit pools but has no per-tier status.
+    const status: HostedAiStatus = {
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [],
+      models: testHostedAiModels(),
+      featureStatus: featureMap(() => ({ normal: tier(), advance: tier() })),
+    }
+
+    expect(getHostedAiTierStatus(status, "pdfTranslation", "normal")).toBeUndefined()
+    expect(getHostedAiTierStatus(status, "pageTranslation", "normal")).toEqual(tier())
+  })
+
   it("shows one shared weekly credit for both model tiers", () => {
     const status: HostedAiStatus = {
-      credits: [
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [
         {
           periodKind: "weekly",
           usedPercent: 37.6,
@@ -49,7 +65,8 @@ describe("hosted AI status presentation", () => {
           features: ALL_FEATURES,
         },
       ],
-      features: featureMap(() => ({
+      models: testHostedAiModels(),
+      featureStatus: featureMap(() => ({
         normal: tier(),
         advance: tier({ modelRevision: "advance-r4" }),
       })),
@@ -75,12 +92,13 @@ describe("hosted AI status presentation", () => {
     )
     expect(ultraDescription).toBe(normalDescription)
     // One pool shared by every feature resolves to the same entry each time.
-    expect(getHostedAiCreditForFeature(status, "customAction")).toBe(credit)
+    expect(getHostedAiCreditForFeature(status, "customAction")).toEqual(credit)
   })
 
   it("shows service unavailability without inventing credit for an unfunded page feature", () => {
     const status: HostedAiStatus = {
-      credits: [
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [
         {
           periodKind: "daily",
           usedPercent: 10,
@@ -88,7 +106,8 @@ describe("hosted AI status presentation", () => {
           features: ["customAction"],
         },
       ],
-      features: featureMap((feature) =>
+      models: testHostedAiModels(),
+      featureStatus: featureMap((feature) =>
         feature === "customAction"
           ? {
               normal: tier(),
@@ -141,26 +160,56 @@ describe("hosted AI status presentation", () => {
       features: ["customAction" as const],
     }
     const status: HostedAiStatus = {
-      credits: [daily],
-      pools: [daily, oneTime],
-      features: featureMap(() => ({ normal: tier(), advance: tier() })),
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [daily, oneTime],
+      models: testHostedAiModels(),
+      featureStatus: featureMap(() => ({ normal: tier(), advance: tier() })),
     }
 
     expect(getHostedAiPools(status)).toEqual([daily, oneTime])
-    expect(getHostedAiCreditForFeature(status, "customAction")).toBe(daily)
+    expect(getHostedAiCreditForFeature(status, "customAction")).toEqual(daily)
     // Only the one-time pool funds page translation, and it has no reset to show.
     expect(getHostedAiCreditForFeature(status, "pageTranslation")).toBeUndefined()
   })
 
-  // TODO(2026-11-07): delete with the `credits` fallback (mengxi-ream/read-frog-monorepo#710).
-  it("falls back to credits when the server predates pools", () => {
+  it("reads no pools while there is no status", () => {
+    expect(getHostedAiPools(undefined)).toEqual([])
+  })
+
+  // A server newer than this build can name a feature it does not know.
+  it("leaves out a feature name it does not know, and a pool that pays for nothing else", () => {
+    const weekly = { periodKind: "weekly" as const, usedPercent: 10, resetAt: null }
     const status: HostedAiStatus = {
-      credits: [{ periodKind: "weekly", usedPercent: 5, resetAt: null, features: ALL_FEATURES }],
-      features: featureMap(() => ({ normal: tier(), advance: tier() })),
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [
+        { ...weekly, features: ["chat", "aFeatureOfNextYear"] },
+        { ...weekly, periodKind: "daily", features: ["aFeatureOfNextYear"] },
+      ],
+      models: testHostedAiModels(),
+      featureStatus: {
+        chat: { normal: tier(), advance: tier() },
+        aFeatureOfNextYear: { normal: tier(), advance: tier() },
+      },
     }
 
-    expect(getHostedAiPools(status)).toBe(status.credits)
-    expect(getHostedAiPools(undefined)).toEqual([])
+    expect(getHostedAiPools(status)).toEqual([{ ...weekly, features: ["chat"] }])
+    expect(getHostedAiCreditForFeature(status, "chat")).toEqual({ ...weekly, features: ["chat"] })
+    expect(getHostedAiTierStatus(status, "chat", "normal")).toEqual(tier())
+  })
+
+  // `pools` and `features` stay in the response for extensions up to v1.66.0,
+  // without Chat: what they say is not what this build goes by.
+  it("goes by the status's new fields, not the deprecated ones", () => {
+    const status: HostedAiStatus = {
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [],
+      models: testHostedAiModels(),
+      featureStatus: featureMap(() => ({ normal: tier(), advance: tier() })),
+    }
+
+    expect(DEPRECATED_STATUS_FIELDS.features.pageTranslation.normal.available).toBe(false)
+    expect(getHostedAiTierStatus(status, "pageTranslation", "normal")).toEqual(tier())
+    expect(getHostedAiModelVerdict(status, "pageTranslation", "gpt-6-luna").kind).toBe("usable")
   })
 
   it("says Pro or Ultra when Pro is the plan a tier asks for", () => {
@@ -169,5 +218,129 @@ describe("hosted AI status presentation", () => {
         tier({ available: false, unavailableReason: "pro_required", upgradeTo: "pro" }),
       ),
     ).toBe("hostedAi.availability.proRequired")
+  })
+})
+
+describe("hosted AI model verdict", () => {
+  function statusWith(
+    options: {
+      models?: HostedAiStatus["models"]
+      normal?: HostedAiTierStatus
+      advance?: HostedAiTierStatus
+    } = {},
+  ): HostedAiStatus {
+    return {
+      ...DEPRECATED_STATUS_FIELDS,
+      creditPools: [],
+      models: options.models ?? testHostedAiModels(),
+      featureStatus: featureMap(() => ({
+        normal: options.normal ?? tier(),
+        advance: options.advance ?? tier({ modelRevision: "advance-r4" }),
+      })),
+    }
+  }
+
+  const ULTRA_WALL = tier({
+    accessAllowed: false,
+    available: false,
+    unavailableReason: "ultra_required",
+    upgradeTo: "ultra",
+  })
+
+  it("is unknown without a status, or from a server that lists no models", () => {
+    expect(getHostedAiModelVerdict(undefined, "pageTranslation", "gpt-6-luna")).toEqual({
+      kind: "unknown",
+    })
+    const { models: _models, ...withoutModels } = statusWith()
+    expect(
+      getHostedAiModelVerdict(withoutModels as HostedAiStatus, "pageTranslation", "gpt-6-luna"),
+    ).toEqual({ kind: "unknown" })
+  })
+
+  it("is usable for a listed model the account's plan reaches", () => {
+    const verdict = getHostedAiModelVerdict(statusWith(), "pageTranslation", "gpt-6-luna")
+
+    expect(verdict.kind).toBe("usable")
+    expect(verdict.kind === "usable" && verdict.model.name).toBe("GPT-6 Luna")
+  })
+
+  it("blocks a model whose tier the plan does not reach, naming the tier's status", () => {
+    const verdict = getHostedAiModelVerdict(
+      statusWith({ advance: ULTRA_WALL }),
+      "pageTranslation",
+      "gpt-6.2-sol",
+    )
+
+    expect(verdict).toMatchObject({ kind: "blocked", tierStatus: ULTRA_WALL })
+  })
+
+  it("does not block on the tier's service_unavailable, which is about its default model", () => {
+    const verdict = getHostedAiModelVerdict(
+      statusWith({ normal: tier({ available: false, unavailableReason: "service_unavailable" }) }),
+      "pageTranslation",
+      "claude-haiku-5-5",
+    )
+
+    expect(verdict.kind).toBe("usable")
+  })
+
+  it("says a model that cannot run is unavailable, and offers what the account can run instead", () => {
+    const verdict = getHostedAiModelVerdict(
+      statusWith({
+        models: testHostedAiModels({ "gpt-6-luna": { available: false } }),
+        advance: ULTRA_WALL,
+      }),
+      "pageTranslation",
+      "gpt-6-luna",
+    )
+
+    expect(verdict.kind).toBe("unavailable")
+    if (verdict.kind !== "unavailable") return
+    expect(verdict.model?.name).toBe("GPT-6 Luna")
+    // The advance models are walled off for this plan, so only the other
+    // normal ones are offered, in the server's order.
+    expect(verdict.alternatives.map((model) => model.id)).toEqual([
+      "claude-haiku-5-5",
+      "deepseek-v4.1-flash",
+    ])
+  })
+
+  it("says a stored model the list dropped is unavailable", () => {
+    const verdict = getHostedAiModelVerdict(statusWith(), "pageTranslation", "gpt-5-mini")
+
+    expect(verdict.kind).toBe("unavailable")
+    if (verdict.kind !== "unavailable") return
+    expect(verdict.model).toBeUndefined()
+    expect(verdict.alternatives).toHaveLength(5)
+  })
+
+  it("leaves out alternatives that are themselves unavailable or out of credit", () => {
+    const verdict = getHostedAiModelVerdict(
+      statusWith({
+        models: testHostedAiModels({
+          "gpt-6-luna": { available: false },
+          "claude-haiku-5-5": { available: false },
+        }),
+        advance: tier({ available: false, unavailableReason: "quota_exhausted" }),
+      }),
+      "pageTranslation",
+      "gpt-6-luna",
+    )
+
+    expect(verdict.kind === "unavailable" && verdict.alternatives.map((model) => model.id)).toEqual(
+      ["deepseek-v4.1-flash"],
+    )
+  })
+
+  it("treats every reason but service_unavailable as a blocked tier", () => {
+    expect(isHostedAiTierBlocked(undefined)).toBe(false)
+    expect(isHostedAiTierBlocked(tier())).toBe(false)
+    expect(
+      isHostedAiTierBlocked(tier({ available: false, unavailableReason: "service_unavailable" })),
+    ).toBe(false)
+    expect(
+      isHostedAiTierBlocked(tier({ available: false, unavailableReason: "quota_exhausted" })),
+    ).toBe(true)
+    expect(isHostedAiTierBlocked(ULTRA_WALL)).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { LangCodeISO6393 } from "@read-frog/definitions"
+import type { LanguageTag } from "@read-frog/definitions"
 import { act, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
@@ -34,7 +34,7 @@ vi.mock("@/utils/atoms/config", async () => {
   }
 })
 
-function createStoreWithLanguage(targetCode: LangCodeISO6393) {
+function createStoreWithLanguage(targetCode: LanguageTag) {
   const store = createStore()
   store.set(mockedAtoms.languageAtom, {
     ...DEFAULT_CONFIG.language,
@@ -46,7 +46,7 @@ function createStoreWithLanguage(targetCode: LangCodeISO6393) {
 
 describe("subtitle lines", () => {
   it("applies rtl attributes to translation subtitle for Arabic target language", () => {
-    const store = createStoreWithLanguage("arb")
+    const store = createStoreWithLanguage("ar")
 
     render(
       <Provider store={store}>
@@ -60,7 +60,7 @@ describe("subtitle lines", () => {
   })
 
   it("applies ltr attributes to translation subtitle for English target language", () => {
-    const store = createStoreWithLanguage("eng")
+    const store = createStoreWithLanguage("en")
 
     render(
       <Provider store={store}>
@@ -73,8 +73,22 @@ describe("subtitle lines", () => {
     expect(line).toHaveAttribute("lang", "en")
   })
 
+  it("tags content with its own language over the target language", () => {
+    const store = createStoreWithLanguage("zh-Hans")
+
+    render(
+      <Provider store={store}>
+        <TranslationSubtitle content="مرحبًا" contentLanguage="ar" />
+      </Provider>,
+    )
+
+    const line = screen.getByText("مرحبًا")
+    expect(line).toHaveAttribute("dir", "rtl")
+    expect(line).toHaveAttribute("lang", "ar")
+  })
+
   it("keeps main subtitle line without forced dir/lang attributes", () => {
-    const store = createStoreWithLanguage("eng")
+    const store = createStoreWithLanguage("en")
 
     render(
       <Provider store={store}>
@@ -88,7 +102,7 @@ describe("subtitle lines", () => {
   })
 
   it("shows pending indicator when display cue has original but no translation", () => {
-    const store = createStoreWithLanguage("eng")
+    const store = createStoreWithLanguage("en")
     store.set(currentTimeMsAtom, 500)
     store.set(currentSubtitleAtom, null)
     store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
@@ -104,7 +118,7 @@ describe("subtitle lines", () => {
   })
 
   it("fades translation in when the pending cue resolves", () => {
-    const store = createStoreWithLanguage("eng")
+    const store = createStoreWithLanguage("en")
     store.set(currentTimeMsAtom, 500)
     store.set(currentSubtitleAtom, null)
     store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
@@ -131,7 +145,7 @@ describe("subtitle lines", () => {
   })
 
   it("does not fade translation in for an already translated cue", () => {
-    const store = createStoreWithLanguage("eng")
+    const store = createStoreWithLanguage("en")
     store.set(currentTimeMsAtom, 500)
     store.set(currentSubtitleAtom, {
       text: "Hello",
@@ -148,5 +162,46 @@ describe("subtitle lines", () => {
 
     const line = screen.getByText("你好")
     expect(line).not.toHaveClass("animate-subtitle-fade-in")
+  })
+
+  it("blurs the translation until pointed at when blur translation is on, but not the pending label", () => {
+    const store = createStoreWithLanguage("en")
+    store.set(mockedAtoms.videoSubtitlesAtom, {
+      ...DEFAULT_CONFIG.videoSubtitles,
+      style: { ...DEFAULT_CONFIG.videoSubtitles.style, blurTranslation: true },
+    })
+    store.set(currentTimeMsAtom, 500)
+    store.set(currentSubtitleAtom, null)
+    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+
+    const { container } = render(
+      <Provider store={store}>
+        <TranslationSubtitle />
+      </Provider>,
+    )
+
+    const placeholder = container.querySelector("[data-pending='true']")
+    expect(placeholder).not.toHaveClass("blur-[0.25em]")
+
+    act(() => {
+      store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000, translation: "你好" })
+    })
+
+    const line = screen.getByText("你好")
+    expect(line).toHaveClass("blur-[0.25em]", "[&:hover]:blur-none")
+    // A new node, so the blur starts on and its transition does not run from sharp.
+    expect(line).not.toBe(placeholder)
+  })
+
+  it("leaves the translation sharp when blur translation is off", () => {
+    const store = createStoreWithLanguage("en")
+
+    render(
+      <Provider store={store}>
+        <TranslationSubtitle content="你好" />
+      </Provider>,
+    )
+
+    expect(screen.getByText("你好")).not.toHaveClass("blur-[0.25em]")
   })
 })

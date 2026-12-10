@@ -16,7 +16,6 @@ import { SELECTION_UI_CSS } from "@/utils/content-ui-css"
 import { primeGlossaryMatcher } from "@/utils/glossary/active-matcher"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
-import { registerBundledIcons } from "@/utils/iconify/bundled-icons"
 import { ensureIconifyBackgroundFetch } from "@/utils/iconify/setup-background-fetch"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
@@ -53,7 +52,6 @@ declare global {
 
 async function mountSelectionUI(ctx: ContentScriptContext) {
   ensureIconifyBackgroundFetch()
-  registerBundledIcons()
 
   const themeMode = await getLocalThemeMode()
 
@@ -62,7 +60,7 @@ async function mountSelectionUI(ctx: ContentScriptContext) {
     position: "overlay",
     anchor: "body",
     css: SELECTION_UI_CSS,
-    onMount: (container, shadow, shadowHost) => {
+    onMount: (container, _shadow, shadowHost) => {
       const wrapper = insertShadowRootUIWrapperInto(container, shadowHost)
       shadowWrapper = wrapper
       protectSelectAllShadowRoot(shadowHost, wrapper)
@@ -76,7 +74,7 @@ async function mountSelectionUI(ctx: ContentScriptContext) {
                 <ThemeProvider container={wrapper}>
                   <TooltipProvider>
                     <LocaleBoundary>
-                      <App uiContainer={container} portalContainer={shadow} />
+                      <App uiContainer={container} portalContainer={wrapper} />
                     </LocaleBoundary>
                   </TooltipProvider>
                 </ThemeProvider>

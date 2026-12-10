@@ -1,21 +1,54 @@
-import { Icon } from "@iconify/react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { Activity, useRef, useState } from "react"
+import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { useGoogleDriveAuth } from "@/hooks/use-google-drive-auth"
 import { resolutionsAtom, unresolvedConfigsAtom } from "@/utils/atoms/google-drive-sync"
 import { lastSyncTimeAtom } from "@/utils/atoms/last-sync-time"
-import { clearAccessToken, getGoogleUserInfo, getValidAccessToken } from "@/utils/google-drive/auth"
+import {
+  clearAccessToken,
+  getGoogleUserInfo,
+  getValidAccessToken,
+  isGoogleDriveSyncSupported,
+} from "@/utils/google-drive/auth"
 import { syncConfig } from "@/utils/google-drive/sync"
 import { i18n } from "@/utils/i18n"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { ConfigItem } from "../../../../components/config-item"
 import { GlossarySyncReviewDialog } from "./components/glossary-review-dialog"
 import { UnresolvedDialog } from "./components/unresolved-dialog"
 import { useGlossarySync } from "./use-glossary-sync"
 
+const log = createLogger("options/pages/preference/config/google-drive-sync")
+
 export function GoogleDriveSyncConfigItem() {
+  return isGoogleDriveSyncSupported() ? <GoogleDriveSync /> : <UnsupportedGoogleDriveSync />
+}
+
+function UnsupportedGoogleDriveSync() {
+  return (
+    <ConfigItem
+      id="google-drive-sync"
+      title={i18n.t("options.preference.config.googleDrive.title")}
+      description={
+        <div className="flex flex-col gap-2">
+          {i18n.t("options.preference.config.googleDrive.description")}
+          <span className="text-xs">
+            {i18n.t("options.preference.config.googleDrive.unsupported")}
+          </span>
+        </div>
+      }
+    >
+      <Button variant="outline" size="sm" disabled>
+        <Icon icon="logos:google-drive" />
+        {i18n.t("options.preference.config.googleDrive.sync")}
+      </Button>
+    </ConfigItem>
+  )
+}
+
+function GoogleDriveSync() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const {
@@ -65,7 +98,7 @@ export function GoogleDriveSyncConfigItem() {
       accountEmail = (await getGoogleUserInfo(accessToken)).email
       clickAccount.current = accountEmail
     } catch (error) {
-      logger.error("Google Drive sync could not get a token", error)
+      log.error("Google Drive sync could not get a token", { error })
       toastManager.add({
         type: "error",
         title: i18n.t("options.preference.config.googleDrive.syncError"),
@@ -100,7 +133,7 @@ export function GoogleDriveSyncConfigItem() {
       } as const
       toastManager.add({ type: "success", title: messages[result.action] })
     } else {
-      logger.error("Google Drive sync error", result.error)
+      log.error("Google Drive sync error", { error: result.error })
       toastManager.add({
         type: "error",
         title: i18n.t("options.preference.config.googleDrive.syncError"),

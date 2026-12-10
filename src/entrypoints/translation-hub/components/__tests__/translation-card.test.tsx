@@ -30,7 +30,8 @@ const {
   streamBackgroundTextMock: vi.fn<(...args: unknown[]) => Promise<{ output: string }>>(),
   executeTranslateMock: vi.fn<(...args: unknown[]) => Promise<string>>(),
   ttsAtom: {},
-  ttsPlayMock: vi.fn<(text: string, config: object) => Promise<void>>(),
+  ttsPlayMock:
+    vi.fn<(text: string, config: object, options?: { forcedVoice?: string }) => Promise<void>>(),
   ttsStopMock: vi.fn<() => void>(),
   providerRefState: { kind: "local" },
   mutationFnState: { current: null as null | ((request: unknown) => Promise<string | undefined>) },
@@ -41,6 +42,7 @@ const ttsConfig = vi.hoisted(() => ({ defaultVoice: "en-US-AriaNeural" }))
 
 interface UseMutationMockShape {
   data: string | undefined
+  variables?: { targetLanguage: string }
   isError: boolean
   isPending: boolean
   mutate: (request: unknown) => void
@@ -115,6 +117,7 @@ describe("TranslationCard speech", () => {
     ttsState.isPlaying = false
     useMutationMock.current = {
       data: "Translated text",
+      variables: { targetLanguage: "pt-PT" },
       isError: false,
       isPending: false,
       mutate: vi.fn<(request: unknown) => void>(),
@@ -122,7 +125,7 @@ describe("TranslationCard speech", () => {
     }
   })
 
-  it("plays the card's translated text using the configured voice settings", () => {
+  it("plays the card's translation in the language it was translated into", () => {
     render(
       <TranslationCard
         providerId="provider-1"
@@ -133,7 +136,9 @@ describe("TranslationCard speech", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "translationHub.speakTranslation" }))
 
-    expect(ttsPlayMock).toHaveBeenCalledWith("Translated text", ttsConfig)
+    expect(ttsPlayMock).toHaveBeenCalledWith("Translated text", ttsConfig, {
+      language: { language: "pt-PT", source: "context" },
+    })
   })
 
   it("stops speech while audio is loading or playing", () => {
@@ -192,18 +197,34 @@ vi.mock("@/utils/config/helpers", () => ({
   getProviderConfigById: () => ({ id: "provider-1", name: "OpenAI", provider: "openai" }),
 }))
 
+// Names a Built-in AI model; the ref above already carries the name.
+vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
+  useBuiltInAiModels: () => ({ models: null, isLive: false }),
+}))
+
 vi.mock("@/utils/providers/provider-registry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/providers/provider-registry")>()),
   BUILT_IN_AI_PROVIDER_LOGO: "built-in-logo",
   resolveProviderRefForCapability: () =>
     providerRefState.kind === "system"
-      ? { kind: "system", id: "read-frog-free-ai", name: "Built-in AI", modelTier: "normal" }
-      : {
-          kind: "local",
-          id: "provider-1",
-          name: "OpenAI",
-          config: { id: "provider-1", name: "OpenAI", provider: "openai" },
-        },
+      ? { kind: "system", id: "read-frog-ai:gpt-6-luna", name: "GPT-6 Luna", model: "gpt-6-luna" }
+      : providerRefState.kind === "google"
+        ? {
+            kind: "local",
+            id: "google-translate-default",
+            name: "Google Translate",
+            config: {
+              id: "google-translate-default",
+              name: "Google Translate",
+              provider: "google-translate",
+            },
+          }
+        : {
+            kind: "local",
+            id: "provider-1",
+            name: "OpenAI",
+            config: { id: "provider-1", name: "OpenAI", provider: "openai" },
+          },
 }))
 
 vi.mock("@/utils/content-script/background-stream-client", () => ({
@@ -278,7 +299,7 @@ describe("TranslationCard built-in translation", () => {
     streamBackgroundTextMock.mockResolvedValueOnce({ output: "Translated by built-in AI" })
     render(
       <TranslationCard
-        providerId="read-frog-free-ai"
+        providerId="read-frog-ai:gpt-6-luna"
         isExpanded
         onExpandedChange={vi.fn<(expanded: boolean) => void>()}
       />,
@@ -296,15 +317,32 @@ describe("TranslationCard built-in translation", () => {
     expect(streamBackgroundTextMock).toHaveBeenCalledWith(
       expect.objectContaining({
         providerKind: "system",
-        providerId: "read-frog-free-ai",
-        modelTier: "normal",
+        providerId: "read-frog-ai:gpt-6-luna",
         hostedFeature: "pageTranslation",
         requestId: expect.any(String),
-        instructions: expect.any(String),
+        instructions: expect.arrayContaining([expect.any(String)]),
         prompt: expect.any(String),
       }),
       { signal: expect.any(AbortSignal) },
     )
+    // No cache keeps a Hub result, so the background asks for the level the
+    // user picked for the model when it sends the request.
+    expect(streamBackgroundTextMock.mock.calls[0]![0]).not.toHaveProperty("builtInAiReasoning")
+    // The Hub has no page to give: only the typed text is counted, as one segment.
+    expect(streamBackgroundTextMock.mock.calls[0]![0]).toMatchObject({
+      builtInAiDiagnostics: {
+        contextChars: 0,
+        contentChars: "Hello".length,
+        meta: {
+          v: 1,
+          task: "translate",
+          segments: 1,
+          smartContext: false,
+          customPrompt: false,
+          glossaryTerms: 0,
+        },
+      },
+    })
   })
 
   it("uses the Hub prompt snapshot and a fresh hosted request ID each time", async () => {
@@ -312,7 +350,7 @@ describe("TranslationCard built-in translation", () => {
     streamBackgroundTextMock.mockResolvedValue({ output: " result " })
     render(
       <TranslationCard
-        providerId="read-frog-free-ai"
+        providerId="read-frog-ai:gpt-6-luna"
         isExpanded
         onExpandedChange={vi.fn<(expanded: boolean) => void>()}
       />,
@@ -339,14 +377,14 @@ describe("TranslationCard built-in translation", () => {
     expect(await mutationFnState.current!({ ...request, timestamp: 2 })).toBe("result")
 
     const first = streamBackgroundTextMock.mock.calls[0] as unknown as [
-      { requestId: string; instructions: string; prompt: string },
+      { requestId: string; instructions: readonly string[]; prompt: string },
       { signal: AbortSignal },
     ]
     const second = streamBackgroundTextMock.mock.calls[1] as unknown as [
       { requestId: string },
       { signal: AbortSignal },
     ]
-    expect(first[0]).toMatchObject({ instructions: "Hub system", prompt: "Hub prompt" })
+    expect(first[0]).toMatchObject({ instructions: ["Hub system"], prompt: "Hub prompt" })
     expect(first[0].requestId).not.toBe(second[0].requestId)
     expect(first[1].signal.aborted).toBe(true)
     expect(second[1].signal.aborted).toBe(false)
@@ -392,6 +430,43 @@ describe("TranslationCard built-in translation", () => {
   })
 })
 
+describe("TranslationCard translate providers", () => {
+  beforeEach(() => {
+    executeTranslateMock.mockReset()
+  })
+
+  // Google's transport collapses unprotected newlines, which ran typed
+  // paragraphs together and let its zh-TW model cut them short (#2466).
+  it("keeps the line breaks of typed text", async () => {
+    providerRefState.kind = "google"
+    executeTranslateMock.mockResolvedValueOnce("第一段。\n\n第二段。")
+    render(
+      <TranslationCard
+        providerId="google-translate-default"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const result = await mutationFnState.current!({
+      inputText: "First paragraph.\n\nSecond paragraph.",
+      sourceLanguage: "eng",
+      targetLanguage: "cmn-Hant",
+      timestamp: 1,
+      promptConfig: { promptId: "default", patterns: [] },
+    })
+
+    expect(result).toBe("第一段。\n\n第二段。")
+    expect(executeTranslateMock).toHaveBeenCalledWith(
+      "First paragraph.\n\nSecond paragraph.",
+      expect.objectContaining({ sourceCode: "eng", targetCode: "cmn-Hant" }),
+      expect.objectContaining({ provider: "google-translate" }),
+      expect.any(Function),
+      expect.objectContaining({ preserveLineBreaks: true }),
+    )
+  })
+})
+
 describe("TranslationCard error display", () => {
   beforeEach(() => {
     providerRefState.kind = "local"
@@ -422,5 +497,245 @@ describe("TranslationCard error display", () => {
     expect(errorParagraph.className).toContain("break-words")
     // whitespace-pre-wrap preserves newlines in multi-line provider errors
     expect(errorParagraph.className).toContain("whitespace-pre-wrap")
+    // A provider's error has no Built-in AI request id.
+    expect(screen.queryByText("hostedAi.requestId.label")).not.toBeInTheDocument()
+  })
+
+  it("shows a failed Built-in AI call's request id under its message", () => {
+    const requestId = "123e4567-e89b-42d3-a456-426614174000"
+    useMutationMock.current = {
+      ...useMutationMock.current,
+      error: Object.assign(new Error("Internal server error"), { builtInAiRequestId: requestId }),
+    }
+
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    expect(screen.getByText("Internal server error")).toBeInTheDocument()
+    expect(screen.getByText(requestId)).toBeInTheDocument()
+  })
+})
+
+describe("TranslationCard when Built-in AI refuses", () => {
+  function renderWithError(error: Error) {
+    useMutationMock.current = {
+      data: undefined,
+      isError: true,
+      isPending: false,
+      mutate: vi.fn<(request: unknown) => void>(),
+      error,
+    }
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+  }
+
+  it("offers the upgrade in the card, with the feature on the link", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    // The background's refusal for a spent pool below Ultra carries its action.
+    renderWithError(
+      Object.assign(new Error("Built-in AI quota used up"), {
+        code: "HOSTED_AI_QUOTA_EXHAUSTED",
+        action: {
+          label: "Upgrade",
+          url: "https://readfrog.app/pricing?entry=extension_quota_exhausted",
+        },
+      }),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "action.upgrade" }))
+
+    const url = new URL(open.mock.calls[0]![0] as string)
+    expect(url.pathname).toBe("/pricing")
+    expect(url.searchParams.get("entry")).toBe("extension_quota_exhausted")
+    expect(url.searchParams.get("feature")).toBe("translation_hub")
+    open.mockRestore()
+  })
+
+  it("offers a guest the log-in", () => {
+    renderWithError(Object.assign(new Error("Log in to use Built-in AI"), { code: "UNAUTHORIZED" }))
+
+    expect(screen.getByRole("button", { name: "account.login" })).toBeInTheDocument()
+  })
+
+  it("offers Ultra no upgrade: its refusal carries no action", () => {
+    renderWithError(
+      Object.assign(new Error("Built-in AI quota used up"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+    )
+
+    expect(screen.getByText("Built-in AI quota used up")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "action.upgrade" })).not.toBeInTheDocument()
+  })
+})
+
+describe("TranslationCard header", () => {
+  beforeEach(() => {
+    providerRefState.kind = "local"
+    useMutationMock.current = {
+      data: "Translated text",
+      isError: false,
+      isPending: false,
+      mutate: vi.fn<(request: unknown) => void>(),
+      error: undefined,
+    }
+  })
+
+  it("folds the card from its header", () => {
+    const onExpandedChange = vi.fn<(expanded: boolean) => void>()
+    render(
+      <TranslationCard providerId="provider-1" isExpanded onExpandedChange={onExpandedChange} />,
+    )
+
+    fireEvent.click(screen.getByTitle("translationHub.collapseCard"))
+
+    expect(onExpandedChange).toHaveBeenCalledWith(false)
+  })
+
+  it("has nothing to fold before a translation arrives", () => {
+    useMutationMock.current.data = undefined
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: /Provider icon/ })).toBeDisabled()
+  })
+
+  it("keeps retry and remove in the card's menu", async () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const trigger = screen.getByRole("button", { name: "action.moreActions" })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+
+    // No request has been made yet, so there is nothing to retry.
+    expect(
+      await screen.findByRole("menuitem", { name: "translationHub.retryTranslation" }),
+    ).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("menuitem", { name: "translationHub.deleteCard" })).toBeInTheDocument()
+  })
+
+  it("puts copy in the header and leaves read aloud under the text", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const copyButtons = screen.getAllByRole("button", { name: "translationHub.copyTranslation" })
+    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
+
+    expect(copyButtons).toHaveLength(1)
+    expect(header).toContainElement(copyButtons[0]!)
+    expect(header).not.toContainElement(speakButton)
+  })
+
+  it("offers copy on a folded card", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded={false}
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    expect(
+      screen.getByRole("button", { name: "translationHub.copyTranslation" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "translationHub.speakTranslation" })).toBeNull()
+  })
+
+  it("offers copy only once there is a translation", () => {
+    useMutationMock.current.data = undefined
+    const { rerender } = render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+    const rerenderCard = () =>
+      rerender(
+        <TranslationCard
+          providerId="provider-1"
+          isExpanded
+          onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+        />,
+      )
+    const copyButton = () =>
+      screen.queryByRole("button", { name: "translationHub.copyTranslation" })
+
+    expect(copyButton()).toBeNull()
+
+    useMutationMock.current.data = "Translated text"
+    useMutationMock.current.isPending = true
+    rerenderCard()
+    expect(copyButton()).toBeNull()
+
+    useMutationMock.current.data = undefined
+    useMutationMock.current.isPending = false
+    useMutationMock.current.isError = true
+    useMutationMock.current.error = new Error("Provider failed")
+    rerenderCard()
+    expect(copyButton()).toBeNull()
+  })
+
+  it("keeps the header in view while a long card scrolls under it", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const card = header.parentElement!
+
+    expect(header.className).toMatch(/\bsticky\b/)
+    expect(header.className).toMatch(/\btop-0\b/)
+    // A card with overflow hidden is a scroll container of its own, and its header would
+    // stick inside it, which never scrolls, instead of to the page's view.
+    expect(card.className).not.toMatch(/\boverflow-hidden\b/)
+    expect(card.className).toMatch(/\boverflow-clip\b/)
+  })
+
+  it("scrolls a focused button in the card out from under its sticky header", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const body = header.nextElementSibling!
+
+    expect(body).toContainElement(speakButton)
+    // Wider than the 36px header, so the focus ring clears it too.
+    expect(body.className).toContain("[&_button]:scroll-mt-10")
   })
 })

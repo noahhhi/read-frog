@@ -32,11 +32,12 @@ const providerConfig: LLMProviderConfig = {
   provider: "openai",
   enabled: true,
   apiKey: "sk-test",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+  model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
 }
 
 const promptResolver = vi.fn<(...args: any[]) => any>().mockResolvedValue({
-  systemPrompt: "system",
+  systemPromptBlocks: ["rules", "page"],
+  systemPrompt: "rules\n\npage",
   prompt: "prompt",
 })
 
@@ -44,8 +45,31 @@ describe("aiTranslate", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.getModelById.mockResolvedValue("model")
-    mocks.resolveModelId.mockReturnValue("gpt-5-mini")
+    mocks.resolveModelId.mockReturnValue("gpt-5.4-mini")
     mocks.getProviderOptionsWithOverride.mockReturnValue({})
+  })
+
+  it("sends the prompt's blocks joined to a model that caches by itself", async () => {
+    mocks.generateText.mockResolvedValue({ text: "translated" })
+
+    await aiTranslate("hello", "Chinese", providerConfig, promptResolver)
+
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({ instructions: "rules\n\npage", prompt: "prompt" }),
+    )
+  })
+
+  it("ends each of the prompt's blocks with a cache breakpoint on Claude", async () => {
+    mocks.getModelById.mockResolvedValue({ provider: "anthropic.messages", modelId: "claude" })
+    mocks.generateText.mockResolvedValue({ text: "translated" })
+
+    await aiTranslate("hello", "Chinese", providerConfig, promptResolver)
+
+    const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } }
+    expect(mocks.generateText.mock.calls[0]![0].instructions).toEqual([
+      { role: "system", content: "rules", providerOptions: breakpoint },
+      { role: "system", content: "\n\npage", providerOptions: breakpoint },
+    ])
   })
 
   it("preserves AI SDK error metadata for retry policy decisions", async () => {

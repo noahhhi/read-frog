@@ -1,6 +1,7 @@
-import type { LangCodeISO6393 } from "@read-frog/definitions"
+import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
+import { resolveLanguage } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
@@ -8,24 +9,30 @@ import { normalizeDetectedCode } from "@/utils/config/languages"
 import { CONFIG_STORAGE_KEY, DEFAULT_DETECTED_CODE } from "@/utils/constants/config"
 import { getDetectedCodeStateKey, getTranslationStateKey } from "@/utils/constants/storage-keys"
 import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
-import { getPageTranslationOriginScope } from "@/utils/url"
-import {
-  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
-  injectHostContentIntoTabIframes,
-} from "./iframe-injection"
 import {
   getPageTranslationEnabled,
   getPageTranslationState,
   isAutoTranslationSuppressed,
   isPageTranslationStateInUrlScope,
   setPageTranslationEnabled,
-} from "./page-translation-state"
+} from "@/utils/page-translation-state"
+import { recordPageLanguage } from "@/utils/read-aloud/storage"
+import { getPageTranslationOriginScope } from "@/utils/url"
+import {
+  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
+  injectHostContentIntoTabIframes,
+} from "./iframe-injection"
+import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
+const log = createLogger("background/translation-signal")
+
+// Tabs Read Frog does not run in (browser pages, the store) have no receiver,
+// so this failing is routine and kept out of the local log.
 function notifyPageTranslationStateChanged(tabId: number, enabled: boolean) {
   void sendMessage("notifyTranslationStateChanged", { enabled }, tabId).catch((error) =>
-    logger.warn("Failed to notify page translation state change", error),
+    log.debug("Failed to notify page translation state change", { error }),
   )
 }
 
@@ -35,7 +42,7 @@ function requestManagerToTogglePageTranslation(
   analyticsContext?: FeatureUsageContext<"page_translation">,
 ) {
   void sendMessage("askManagerToTogglePageTranslation", { enabled, analyticsContext }, tabId).catch(
-    (error) => logger.warn("Failed to ask page translation manager to toggle", error),
+    (error) => log.warn("Failed to ask page translation manager to toggle", { error }),
   )
 }
 
@@ -43,19 +50,33 @@ function isIframe(frameId: number | undefined): boolean {
   return frameId !== undefined && frameId !== 0
 }
 
-async function getDetectedCodeForTab(tabId: number): Promise<LangCodeISO6393> {
+async function getDetectedCodeForTab(tabId: number): Promise<LanguageTag> {
   const storedCode = await storage.getItem<unknown>(getDetectedCodeStateKey(tabId))
   return normalizeDetectedCode(storedCode)
 }
 
-function notifyDetectedCodeChanged(detectedCode: LangCodeISO6393) {
+function notifyDetectedCodeChanged(detectedCode: LanguageTag) {
   void sendMessage("detectedPageLanguageChanged", { detectedCode })
     // The popup is often closed, so having no receiver is expected.
     .catch(() => {})
 }
 
+// The page each tab last recorded the language of. Switching back to a tab
+// detects its page again, and that is not another page opened.
+const recordedPageUrls = new Map<number, string>()
+
+// Read aloud suggests the languages of the pages read lately.
+function rememberPageLanguage(tabId: number, url: string, detectedCodeOrUnd: string) {
+  const language = resolveLanguage(detectedCodeOrUnd)
+  if (!language || recordedPageUrls.get(tabId) === url) return
+  recordedPageUrls.set(tabId, url)
+  void recordPageLanguage(language).catch((error) =>
+    log.debug("Failed to record the page language", { error }),
+  )
+}
+
 async function isActiveCurrentWindowTab(tabId: number): Promise<boolean> {
-  const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true })
+  const [activeTab] = await queryTabsWithoutAccessPrompt({ active: true, currentWindow: true })
   return activeTab?.id === tabId
 }
 
@@ -63,9 +84,10 @@ async function publishCachedDetectedCodeForTab(tabId: number): Promise<void> {
   notifyDetectedCodeChanged(await getDetectedCodeForTab(tabId))
 }
 
+// Sent to every tab that becomes active, including those with no receiver.
 function requestDetectedPageLanguageRefresh(tabId: number) {
   void sendMessage("refreshDetectedPageLanguage", undefined, tabId).catch((error) =>
-    logger.warn("Failed to refresh detected page language", error),
+    log.debug("Failed to refresh detected page language", { error }),
   )
 }
 
@@ -75,17 +97,15 @@ async function publishAndRefreshActiveTab(tabId: number): Promise<void> {
 }
 
 export function translationMessage() {
-  onMessage("getEnablePageTranslationByTabId", async (msg) => {
-    const { tabId } = msg.data
-    return await getTranslationState(tabId)
-  })
-
   onMessage("getEnablePageTranslationFromContentScript", async (msg) => {
     const tabId = msg.sender?.tab?.id
     if (typeof tabId === "number") {
       return await getTranslationState(tabId)
     }
-    logger.error("Invalid tabId in getEnablePageTranslationFromContentScript", msg)
+    log.error("Invalid tabId in getEnablePageTranslationFromContentScript", {
+      data: msg.data,
+      sender: msg.sender,
+    })
     return false
   })
 
@@ -96,7 +116,10 @@ export function translationMessage() {
       return
     }
 
-    logger.error("Invalid tabId in ensureIframeHostContentInjected", msg)
+    log.error("Invalid tabId in ensureIframeHostContentInjected", {
+      data: msg.data,
+      sender: msg.sender,
+    })
   })
 
   onMessage("injectCurrentIframesAfterTopFrameNodeTranslation", async (msg) => {
@@ -108,7 +131,10 @@ export function translationMessage() {
       return
     }
 
-    logger.error("Invalid sender in injectCurrentIframesAfterTopFrameNodeTranslation", msg)
+    log.error("Invalid sender in injectCurrentIframesAfterTopFrameNodeTranslation", {
+      data: msg.data,
+      sender: msg.sender,
+    })
   })
 
   onMessage("reportDetectedPageLanguage", async (msg) => {
@@ -116,7 +142,8 @@ export function translationMessage() {
     const { url, detectedCodeOrUnd } = msg.data
     if (typeof tabId === "number") {
       const detectedCode = normalizeDetectedCode(detectedCodeOrUnd)
-      await storage.setItem<LangCodeISO6393>(getDetectedCodeStateKey(tabId), detectedCode)
+      await storage.setItem<LanguageTag>(getDetectedCodeStateKey(tabId), detectedCode)
+      rememberPageLanguage(tabId, url, detectedCodeOrUnd)
 
       if (await isActiveCurrentWindowTab(tabId)) {
         notifyDetectedCodeChanged(detectedCode)
@@ -145,7 +172,7 @@ export function translationMessage() {
       return
     }
 
-    logger.error("Invalid tabId in reportDetectedPageLanguage", msg)
+    log.error("Invalid tabId in reportDetectedPageLanguage", { data: msg.data, sender: msg.sender })
   })
 
   onMessage("getDetectedCode", async (msg) => {
@@ -181,7 +208,7 @@ export function translationMessage() {
     const tabId = msg.sender?.tab?.id
     const { enabled, analyticsContext } = msg.data
     if (typeof tabId === "number") {
-      logger.info("sending tryToSetEnablePageTranslationOnContentScript to manager", {
+      log.debug("sending tryToSetEnablePageTranslationOnContentScript to manager", {
         enabled,
         tabId,
       })
@@ -191,7 +218,7 @@ export function translationMessage() {
       }
       requestManagerToTogglePageTranslation(tabId, enabled, analyticsContext)
     } else {
-      logger.error("tabId is not a number", msg)
+      log.error("tabId is not a number", { data: msg.data, sender: msg.sender })
     }
   })
 
@@ -222,7 +249,7 @@ export function translationMessage() {
         void injectHostContentIntoTabIframes(tabId)
       }
     } else {
-      logger.error("tabId is not a number", msg)
+      log.error("tabId is not a number", { data: msg.data, sender: msg.sender })
     }
   })
 
@@ -233,6 +260,7 @@ export function translationMessage() {
 
   // === Cleanup ===
   browser.tabs.onRemoved.addListener(async (tabId) => {
+    recordedPageUrls.delete(tabId)
     await storage.removeItem(getTranslationStateKey(tabId))
     await storage.removeItem(getDetectedCodeStateKey(tabId))
   })

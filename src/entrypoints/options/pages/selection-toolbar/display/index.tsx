@@ -1,7 +1,18 @@
+import type { SelectionToolbarPlacement } from "@/types/config/selection-toolbar"
 import { useAtom } from "jotai"
 import { useEffect, useState } from "react"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/base-ui/select"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { usePatternList } from "@/hooks/use-pattern-list"
+import { selectionToolbarPlacementSchema } from "@/types/config/selection-toolbar"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   MAX_SELECTION_OVERLAY_OPACITY,
@@ -12,7 +23,11 @@ import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 import { PatternsTable } from "../../../components/patterns-table"
 
-/** How the toolbar looks where it shows, and the sites it stays off entirely. */
+/**
+ * Whether the toolbar opens on a selection, where it shows, how it looks there, and the sites it
+ * stays hidden on. Hidden, its keys and the context menu still work: simple mode is where the
+ * toolbar is turned off.
+ */
 export function DisplaySection() {
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
   const { disabledSelectionToolbarPatterns } = selectionToolbar
@@ -32,6 +47,31 @@ export function DisplaySection() {
       id="selection-toolbar-display"
       title={i18n.t("options.selectionToolbar.display.title")}
     >
+      <ConfigItem
+        id="selection-toolbar-visible"
+        title={i18n.t("options.selectionToolbar.display.visible.title")}
+        description={i18n.t("options.selectionToolbar.display.visible.description")}
+      >
+        <Switch
+          aria-label={i18n.t("options.selectionToolbar.display.visible.title")}
+          checked={selectionToolbar.visible}
+          onCheckedChange={(visible) => {
+            void setSelectionToolbar({ visible })
+          }}
+        />
+      </ConfigItem>
+      <ConfigItem
+        id="selection-toolbar-placement"
+        title={i18n.t("options.selectionToolbar.display.placement.title")}
+        description={i18n.t("options.selectionToolbar.display.placement.description")}
+      >
+        <PlacementSelect
+          value={selectionToolbar.placement}
+          onValueChange={(placement) => {
+            void setSelectionToolbar({ placement })
+          }}
+        />
+      </ConfigItem>
       <ConfigItem
         id="selection-toolbar-opacity"
         title={i18n.t("options.selectionToolbar.display.opacity.title")}
@@ -95,5 +135,57 @@ function OpacitySlider({
         formatValue={(v) => `${v}%`}
       />
     </div>
+  )
+}
+
+function PlacementSelect({
+  value,
+  onValueChange,
+}: {
+  value: SelectionToolbarPlacement
+  onValueChange: (value: SelectionToolbarPlacement) => void
+}) {
+  // Resolved at render (not module scope) so labels follow a runtime UI-language switch.
+  const placements = [
+    {
+      value: "followDirection",
+      label: i18n.t("options.selectionToolbar.display.placement.followDirection"),
+    },
+    {
+      value: "above",
+      label: i18n.t("options.selectionToolbar.display.placement.above"),
+    },
+    {
+      value: "below",
+      label: i18n.t("options.selectionToolbar.display.placement.below"),
+    },
+  ] satisfies Array<{ value: SelectionToolbarPlacement; label: string }>
+
+  return (
+    <Select
+      items={placements}
+      value={value}
+      onValueChange={(nextValue) => {
+        const parsedValue = selectionToolbarPlacementSchema.safeParse(nextValue)
+        if (!parsedValue.success) return
+        onValueChange(parsedValue.data)
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={i18n.t("options.selectionToolbar.display.placement.title")}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="end">
+        <SelectGroup>
+          {placements.map((placement) => (
+            <SelectItem key={placement.value} value={placement.value}>
+              {placement.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }

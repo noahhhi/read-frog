@@ -1,12 +1,15 @@
 import type { Config } from "@/types/config/config"
 import type { ConfigValueAndMeta } from "@/types/config/meta"
+import { createLogger } from "@/utils/logging/logger"
 import { ConfigVersionTooNewError } from "../config/errors"
-import { migrateConfig } from "../config/migration"
+import { migrateConfigWithRepairs } from "../config/migration"
+import { backUpConfigBeforeRepairWrite } from "../config/storage"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
-import { logger } from "../logger"
 import { downloadFile, findFileInAppData, uploadFile } from "./api"
 import { getGoogleUserInfo, getValidAccessToken } from "./auth"
 import { GOOGLE_DRIVE_CONFIG_FILENAME } from "./constants"
+
+const log = createLogger("google-drive/storage")
 
 /**
  * `token` binds every request here to one account. Resolving it per helper
@@ -34,27 +37,45 @@ export async function getRemoteConfigAndMetaWithUserEmail(token?: string): Promi
 
     let migratedConfig: Config
     try {
-      migratedConfig = await migrateConfig(remoteData.value, remoteData.meta.schemaVersion)
+      const migrated = await migrateConfigWithRepairs(
+        remoteData.value,
+        remoteData.meta.schemaVersion,
+      )
+      migratedConfig = migrated.config
+      // The repaired copy is what a sync may write locally; the Drive file as
+      // it was goes into the backups first, once however often it is read.
+      await backUpConfigBeforeRepairWrite(
+        remoteData.value,
+        remoteData.meta.schemaVersion,
+        migrated.repairs,
+        "googleDrive",
+      )
     } catch (error) {
       if (error instanceof ConfigVersionTooNewError) {
         throw error
       }
-      logger.error("Failed to migrate remote config", error)
+      log.error("Failed to migrate remote config", { error })
       return { configValueAndMeta: null, email: userInfo.email }
     }
 
+    // When the copy's browser last changed what cloud sync keeps in step; a
+    // copy from a build that does not write it has none. Its dates are on
+    // that browser's clock, not this one's.
+    const { syncedPartsModifiedAt } = remoteData.meta
     return {
       configValueAndMeta: {
         value: migratedConfig,
         meta: {
           schemaVersion: CONFIG_SCHEMA_VERSION,
           lastModifiedAt: remoteData.meta.lastModifiedAt,
+          ...(Number.isFinite(syncedPartsModifiedAt) && { syncedPartsModifiedAt }),
+          syncedPartsFromDrive: true,
         },
       },
       email: userInfo.email,
     }
   } catch (error) {
-    logger.error("Failed to get remote config", error)
+    log.error("Failed to get remote config", { error })
     throw error
   }
 }
@@ -69,7 +90,7 @@ export async function setRemoteConfigAndMeta(
     const content = JSON.stringify(configValueAndMeta, null, 2)
     await uploadFile(GOOGLE_DRIVE_CONFIG_FILENAME, content, existingFile?.id, token)
   } catch (error) {
-    logger.error("Failed to upload local config", error)
+    log.error("Failed to upload local config", { error })
     throw error
   }
 }

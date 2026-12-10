@@ -6,6 +6,8 @@ import {
   getEffectiveSiteControlUrl,
   isSiteEnabled,
 } from "@/utils/site-control"
+import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
+import { setupEbookSectionDifficultWords } from "./ebook-section-difficult-words"
 import { bootstrapHostContent } from "./runtime"
 
 declare global {
@@ -30,7 +32,15 @@ export async function runHostContent(ctx: ContentScriptContext) {
     return
   }
 
-  await initI18n(initialConfig?.uiLanguage)
+  // Site rules resolve synchronously during translation, so the remote ones
+  // must be in place before anything can start it.
+  await Promise.all([initI18n(initialConfig?.uiLanguage), ensureRemoteSiteRulesLoaded()])
 
   await bootstrapHostContent(ctx, initialConfig)
+
+  // A book section of the readfrog.app ebook reader marks its own difficult
+  // words for the page's marking; other documents leave it to the page.
+  if (window !== window.top) {
+    ctx.onInvalidated(await setupEbookSectionDifficultWords())
+  }
 }

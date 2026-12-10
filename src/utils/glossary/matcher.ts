@@ -1,8 +1,10 @@
 import type { BoundaryRequirement } from "./boundary"
 import type { GlossaryEntry, GlossaryMatcher, MatchedTerm } from "./types"
+import { createLogger } from "@/utils/logging/logger"
 import { INVISIBLE_TRANSLATION_CHARACTERS_REGEX } from "../host/translate/text-preparation"
-import { logger } from "../logger"
 import { boundaryRequirementOf, isAtWordBoundary } from "./boundary"
+
+const log = createLogger("glossary/matcher")
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -149,7 +151,7 @@ export function createGlossaryMatcher(entries: readonly GlossaryEntry[]): Glossa
           // The regex `i` flag's canonicalisation and String#toLowerCase are not
           // the same relation — Greek final sigma is the reachable case — so a
           // hit can miss the index. Rare enough to log rather than defend.
-          logger.log("Glossary match had no index entry", { matched })
+          log.debug("Glossary match had no index entry", { matched })
           return undefined
         }
         for (const entry of bucket) {
@@ -212,8 +214,8 @@ export function createGlossaryMatcher(entries: readonly GlossaryEntry[]): Glossa
 
       // Ordered by identity, not by where the text mentioned them, so the same
       // SET of terms always renders the same block. That block lands in the
-      // system prompt, which is itself part of the translation cache key
-      // (host/translate/translate-text.ts:146) — a per-paragraph ordering would
+      // prompt, which is itself part of the translation cache key
+      // (host/translate/translate-text.ts) — a per-paragraph ordering would
       // fragment the cache for no reason.
       return [...hits.values()].sort((a, b) => a.matchKey.localeCompare(b.matchKey))
     },

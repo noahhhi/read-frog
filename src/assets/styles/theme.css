@@ -64,6 +64,7 @@
   --radius-4xl: calc(var(--rf-radius) * 2.6);
   /* Additional theme variables */
   --color-link: var(--rf-link);
+  --color-sidebar-selected: var(--rf-sidebar-selected);
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
@@ -200,6 +201,45 @@
   --shadow-2xl:
     0 14px 22px 0 rgb(var(--rf-elevation-ink) / calc(0.027 * var(--rf-elevation-strength))),
     0 56px 67px 0 rgb(var(--rf-elevation-ink) / calc(0.08 * var(--rf-elevation-strength)));
+}
+
+/* `ease-spring`: a damped spring (2.4 Hz, damping ratio 0.55) sampled for a 600 ms transition, so
+   a CSS turn overshoots a little and settles like the icon motions in
+   src/components/icons/animated. Pair it with `duration-600`. */
+@theme {
+  --ease-spring: linear(
+    0,
+    0.041,
+    0.143,
+    0.283,
+    0.438,
+    0.593,
+    0.735,
+    0.857,
+    0.956,
+    1.031,
+    1.082,
+    1.112,
+    1.125,
+    1.125,
+    1.115,
+    1.099,
+    1.08,
+    1.061,
+    1.042,
+    1.025,
+    1.011,
+    1,
+    0.992,
+    0.987,
+    0.985,
+    0.984,
+    0.985,
+    0.986,
+    0.989,
+    0.991,
+    1
+  );
 }
 
 :root {
@@ -374,6 +414,9 @@
   --rf-sidebar-ring: var(--rf-neutral-400);
 
   /* Extension-only tokens */
+  /* The selected item in a rail of icons (the side panel's tools). `sidebar-accent` is too
+     faint behind an icon alone; this is one step darker. */
+  --rf-sidebar-selected: var(--rf-neutral-200);
   /* shadow-md's two drops as a property, for a surface that stacks them under a button's bevel:
      the bevel and a shadow-* class both write --tw-shadow, so only one of the two can win. */
   --rf-elevation-floating:
@@ -458,6 +501,7 @@
   --rf-sidebar-ring: var(--rf-neutral-500);
 
   /* Extension-only tokens */
+  --rf-sidebar-selected: var(--rf-neutral-800);
   /* Declared again so it resolves against this block's ink and strength. */
   --rf-elevation-floating:
     0 5px 8px 0 rgb(var(--rf-elevation-ink) / calc(0.027 * var(--rf-elevation-strength))),

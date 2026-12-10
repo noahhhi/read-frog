@@ -22,6 +22,78 @@ sidePanel:
   firefoxUserActionHint: Firefox brauzerində Read Frog genişlənməsini yan paneldən açın.
   firefoxUserActionHelpText: Firefox yan panelini açmağı öyrənin
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Alətlər"
+    chat: "Söhbət"
+    translate: "Tərcümə"
+    review: "Təkrar"
+  close: "Bağla"
+  settings: "Parametrlər"
+  openFullPage: "Tam səhifədə aç"
+  followSelection: "Səhifədə seçdiyim mətni tərcümə et"
+  comingSoon: "Tezliklə"
+  chatDescription: "Oxuduğunuz səhifə haqqında süni intellektdən soruşun və sözləri oxuduqca yadda saxlayın."
+  chat:
+    newChat: "Yeni söhbət"
+    history: "Tarixçə"
+    historyEmpty: "Hələ söhbət yoxdur"
+    deleteConversation: "Söhbəti sil"
+    placeholder: "Bu səhifə haqqında soruşun"
+    placeholderNoPage: "İstənilən sualı verin"
+    send: "Göndər"
+    stop: "Dayandır"
+    retry: "Yenidən cəhd et"
+    model: "Model"
+    scrollToEnd: "Son mesaja keç"
+    empty:
+      title: "Nə oxuyursunuz?"
+    suggestions:
+      summarize: "Bu səhifəni xülasə et"
+      explainSelection: "Seçdiyim mətni izah et"
+      keyWords: "Bu səhifədə öyrənməyə dəyər sözləri seç"
+      reviewNotes: "Son saxladığım sözlər üzrə məni yoxla"
+    context:
+      attachPage: "Bu səhifəni əlavə et"
+      detachPage: "Bu səhifəni əlavə etmə"
+      detachSelection: "Seçilmiş mətni əlavə etmə"
+    tools:
+      readPage: "Səhifə oxundu"
+      readPagePart: "Səhifənin $1 nömrəli hissəsi oxundu"
+      readingPage: "Səhifə oxunur"
+      searchedPage: "Səhifədə “$1” axtarıldı"
+      searchingPage: "Səhifədə “$1” axtarılır"
+      notebook:
+        listNotebases: "Notebase siyahısı"
+        getNotebaseSchema: "Notebase sahələri"
+        listNotes: "Qeydlərin axtarışı"
+        getNote: "Qeydə baxış"
+        listCards: "Kartların siyahısı"
+        getCard: "Karta baxış"
+        getStudyStats: "Öyrənmə statistikası"
+        getReviewBacklog: "Gecikmiş təkrarlar"
+        listReviewHistory: "Təkrar tarixçəsi"
+        getStudySettings: "Öyrənmə parametrləri"
+        createNotebase: "Notebase yaradılması"
+        createNotes: "Qeydlərin saxlanması"
+        updateNotes: "Qeydlərin dəyişdirilməsi"
+        deleteNotes: "Qeydlərin silinməsi"
+        setCardSuspended: "Kartın dayandırılması və ya davam etdirilməsi"
+        recordReview: "Təkrarın qeydə alınması"
+        undoReview: "Təkrarın geri qaytarılması"
+    compaction:
+      running: "Əvvəlki mesajlar xülasə edilir"
+      summarized: "Əvvəlki mesajlar xülasə edildi"
+      trimmed: "Əvvəlki mesajlar modelə sığması üçün qısaldıldı"
+    errors:
+      noModel: "Əvvəlcə söhbət üçün model seçin."
+      tooLong: "Bu söhbət model üçün çox uzundur. Yeni söhbət başladın."
+      cutOff: "Modelin cavabı tamamlanmadan kəsildi. Yenidən cəhd edin və ya bir dəfəyə daha az şey istəyin."
+      tooManySteps: "Cavab həddən çox addım tələb etdi və dayandırıldı. Davam etməsi üçün yenidən cəhd edin və ya hər dəfə daha az soruşun."
+      disconnected: "Read Frog ilə əlaqə kəsildi. Yenidən cəhd edin."
+  reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
+  tooNarrow:
+    title: "Panel çox dardır"
+    description: "Genişləndirmək üçün kənarını dartın."
 popup:
   theme: Mövzu
   autoLang: Avtomatik
@@ -51,12 +123,10 @@ popup:
         action: İkidilli rejimə keçmək üçün klikləyin
   hub:
     tooltip: Mətni eyni anda bir neçə modellə tərcümə edin
-  discord:
-    tooltip: Tərtibatçılarla ünsiyyət qurmaq və yeni funksiyaları erkən sınamaq üçün Discord icmasına qoşulun
   blog:
     notification: Read Frog yenilikləri
   aiSmartContext: Süni intellektlə ağıllı kontekst
-  aiSmartContextDescription: Tərcümənin keyfiyyətini artırmaq üçün səhifənin kontekstindən istifadə edir. LLM tərcümə provayderi tələb olunur.
+  aiSmartContextDescription: Tərcümənin keyfiyyətini artırmaq üçün səhifənin kontekstindən istifadə edir. LLM provayderi tələb olunur.
   storeReview:
     title: Read Frog xoşunuza gəlir?
     description: Mağazada yazacağınız qısa rəy digər oxucuların onu tapmasına kömək edir.
@@ -69,11 +139,17 @@ popup:
     emailUs: Bizə e-poçt göndər
     featureRequest: Funksiya təklif et
     bugReport: Xəta bildir
+    diagnosePage: "Bu səhifəni diaqnoz et"
     community: İcma
     joinDiscord: Discord icmasına qoşul
     joinWechat: WeChat qrupuna qoşul
     starGithub: Github saytında ulduz ver
     rateUs: Bizi qiymətləndir
+configSync:
+  accountSwitched: "Bu hesabın ayarlarına keçildi. Əvvəlki ayarlarınız konfiqurasiya ehtiyat nüsxələrindədir."
+  dismiss: "Anladım"
+  locked: "Yeniləmədən sonra əlçatandır"
+  lockedDescription: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. Redaktə etmək üçün genişləndirməni yeniləyin."
 errorRecovery:
   title: Xəta baş verdi
   description: Bərpa rejimi aktivdir. Cari parametrlərin ehtiyat nüsxəsini ixrac edə, sonra parametrləri sıfırlayıb yenidən cəhd edə bilərsiniz.
@@ -109,15 +185,103 @@ options:
     open: Parametrləri axtar
   sidebar:
     toggle: Yan paneli aç və ya bağla
+    readAndTranslate: "Oxu və tərcümə"
+    tools: "Alətlər"
+    learn: "Öyrən"
     settings: Parametrlər
-    features: Funksiyalar
-    translation: Tərcümə
     product: Məhsul
+  pdf:
+    title: "PDF-lər"
+    pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
+    demoImageAlt: "Read Frog saytında yan-yana PDF və onun tərcüməsi, seçilmiş söz Lüğətdə açıqdır"
+    open: "Aç"
+    translate:
+      title: "PDF tərcümə et"
+      description: "Düsturları, cədvəlləri və şəkilləri yerində saxlayaraq bütöv PDF-i tərcümə edin, sonra onlayn olaraq orijinalla yanaşı oxuyun."
+    read:
+      title: "PDF oxu"
+      description: "Kompüterinizdəki PDF-i Read Frog PDF oxuyucusunda açın; seçdiyiniz mətn tərcümə olunur. PDF brauzerinizdə qalır və heç vaxt yüklənmir."
+      viewerButton:
+        title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
+        description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
+  ebooks:
+    title: "Elektron kitablar"
+    pageDescription: "EPUB kitablarını saytdakı Read Frog oxuyucusunda, hər abzasın altında tərcüməsi ilə oxuyun."
+    demoImageAlt: "Read Frog oxuyucusunda açılmış elektron kitab, hər abzasın altında tərcüməsi var"
+    library:
+      title: "Kitabxananız"
+      progress: "$1% oxunub"
+      continue: "Oxumağa davam et"
+      start: "Oxumağa başla"
+      open: "Kitabxananı aç"
+      openDescription: "Başqa kitab oxuyun və ya yenisini yükləyin."
+      empty:
+        title: "Hələ kitab yoxdur"
+        description: "EPUB yükləyin və hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
+        action: "Kitab yüklə"
+    translation:
+      title: "Kitabdakı tərcümə"
+      description: "Oxuyucudakı abzas tərcüməsi və seçilmiş mətnin tərcüməsi veb səhifələrlə eyni ayarlardan istifadə edir."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Oxuyarkən saxladığınız sözlər və izahlar Notebase-ə düşür. Read Frog onları kartlara çevirir və unutmamağınız üçün təkrarları planlaşdırır."
+    demoImageAlt: "Read Frog saytında məqalədən saxlanmış sözlərlə Notebase və yanında onlardan birinin təkrar kartı"
+    yours:
+      title: "Notebase-ləriniz"
+    review:
+      title: "Təkrar"
+      description: "Bütün Notebase-lərin kartları birlikdə təkrar olunur."
+      dueOne: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      dueOther: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      start: "Təkrara başla"
+    manage:
+      title: "Notebase-ləri idarə et"
+      description: "Saxladığınız sözlərə baxın, Notebase yaradın, sahələri və kart şablonlarını redaktə edin."
+      open: "Aç"
+    save:
+      title: "Sözlər necə əlavə olunur"
+      selection:
+        title: "Oxuyarkən saxla"
+        description: "Lüğət və Cümlə təhlili kimi süni intellekt əməliyyatlarının nəticə kartında “Notebase daxilində yadda saxla” düyməsi var; bir kliklə saxlanılır."
+      assistant:
+        title: "Süni intellekt köməkçisinə saxlat"
+        description: "ChatGPT və ya Claude-u qoşun, ona məqalə göndərin və çətin sözləri saxlamasını xahiş edin."
+  mcp:
+    title: "Süni intellekt köməkçilərini qoş"
+    pageDescription: "ChatGPT, Claude və digər süni intellekt köməkçiləri Read Frog Notebase-lərinizi oxuyub yaza bilsin: söz saxlasın, sizi yoxlasın, təkrarlarınızı planlaşdırsın. Bu funksiya MCP ilə işləyir və bütün planlarda var."
+    demoImageAlt: "Süni intellekt köməkçisi məqalədəki çətin sözləri Read Frog Notebase-ə saxlayır"
+    connect:
+      title: "Qoş"
+      chatgpt:
+        description: "Read Frog ChatGPT-nin tətbiq kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "ChatGPT-də qoş"
+      claude:
+        description: "Read Frog Claude-un konnektor kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "Claude-da qoş"
+      other:
+        title: "Digər müştərilər"
+        description: "Codex, Claude Code, Cursor və ya uzaq MCP serverlərini dəstəkləyən istənilən müştəridə bu server ünvanını əlavə edin və ilk istifadədə daxil olun."
+        serverUrl: "MCP server ünvanı"
+        guide: "Qoşulma bələdçisi"
+    prompts:
+      title: "Belə soruşmağa çalışın"
+      saveWords: "Bu məqalədəki çətin sözləri Read Frog-a saxla"
+      quiz: "Bu həftə saxladığım sözlərdən 5 çoxseçimli sual ver"
+      dueToday: "Bu gün neçə kart təkrar etməliyəm və nə qədər vaxt aparacaq?"
+      needs: "Lazım olan icazə: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Notebases and fields · Read"
+        notesWrite: "Note content · Read and write"
+        notesRead: "Note content · Read"
+        studyRead: "Reviews and learning history · Read"
+      more: "Daha çox ideya"
+    manage:
+      title: "İdarə et"
+      description: "Qoşulmuş tətbiqlər, hər birinin icazələri və bugünkü alət çağırışları saytdadır; bağlantını da oradan kəsə bilərsiniz."
+      open: "Aç"
   tools:
     translationHub: Tərcümə mərkəzi
-    pdfTranslation: PDF tərcüməsi
-  product:
-    roadmap: İnkişaf planı
   helpAndCommunity:
     title: Kömək və icma
     pageDescription: Read Frog genişlənməsindən istifadə etməyi öyrənin, komandadan kömək alın və ya icmadakı digər istifadəçilərə qoşulun.
@@ -128,13 +292,23 @@ options:
       description: Sənədləri oxuyun və Read Frog genişlənməsindən istifadə etməyi öyrənin
     email:
       title: Bizə e-poçt göndər
-      description: Komanda ilə birbaşa contact@readfrog.app ünvanında əlaqə saxlayın
+      description: Komanda ilə birbaşa support@readfrog.app ünvanında əlaqə saxlayın
     featureRequest:
       title: Funksiya təklif et
       description: Fikir təklif edin və komandanın növbəti işlərinə səs verin
+    roadmap:
+      title: İnkişaf planı
+      description: Komandanın hazırda nə üzərində işlədiyini və sırada nə olduğunu görün
     bugReport:
       title: Xəta bildir
       description: Dəstək sorğusu açın və problem həll edilənədək onu izləyin
+    troubleshooting:
+      title: "Problemlərin həlli"
+    diagnostics:
+      title: "Diaqnostika məlumatlarını ixrac et"
+      description: "Xəta hesabatına əlavə etmək üçün son jurnalları və ayarlarınızı (API açarları olmadan) yadda saxlayın"
+      exportSuccess: "Diaqnostika məlumatları yadda saxlanıldı"
+      exportFailed: "Diaqnostika məlumatlarını ixrac etmək mümkün olmadı"
     community:
       title: İcma
     discord:
@@ -144,13 +318,55 @@ options:
       title: WeChat qrupu
       description: WeChat müzakirə qrupuna qoşulmaq üçün QR kodunu skan edin
       qrCodeAlt: WeChat QR kodu
+  usage:
+    title: İstifadə
+    pageDescription: Planınız və qalan süni intellekt kvotanız.
+    notSignedIn: Daxil olunmayıb
+    guest: Qonaq
+    manageSubscription: Abunəliyi idarə et
+    logInToView: Baxmaq üçün daxil olun
+    footer:
+      logIn: Daxil olun və hər həftə pulsuz süni intellekt kvotası alın
+      upgrade: Süni intellekt subtitrlərini açmaq və daha çox daxili süni intellekt kvotası üçün Pro-ya keçin
+      upgradeAction: Təkmilləşdir
+    signedInBrowsers:
+      title: Daxil olunmuş brauzerlər
+      description: "Bir hesabla eyni anda ən çoxu $1 brauzerdə daxil olmaq olar. Daha birində daxil olduqda, ilk daxil olunmuş brauzerdən avtomatik çıxış edilir."
+      current: Cari
+      lastActive: "Son fəaliyyət: $1"
+      today: "bu gün"
+      yesterday: "dünən"
+      daysAgo: "$1 gün öncə"
+      signedInOn: "Daxil olub: $1"
+      signOut: Çıxış et
+      signOutLabel: "Çıxış et: $1"
+      signOutOthers: Digər brauzerlərdən çıxış et
+      unknownBrowser: Naməlum brauzer
+      loadError: Daxil olunmuş brauzerləri yükləmək mümkün olmadı.
   apiProviders:
     title: API provayderləri
-    pageDescription: Read Frog genişlənməsinin istifadə etdiyi süni intellekt xidmətlərini qoşun, sonra hər funksiyanı hansı xidmətin icra edəcəyini seçin.
-    description: Read Frog genişlənməsinin müraciət edə biləcəyi provayderləri əlavə edin. 20-dən çox hazır seçim, həmçinin Chat Completions ilə uyğun API-lər və Open Responses API-ləri üçün fərdi qoşulma dəstəyi var.
+    pageDescription: Read Frog-un daxili modellərindən istifadə edin və ya üçüncü tərəf süni intellekt xidmətlərini qoşun, sonra hər funksiyanı hansı seçimin icra edəcəyini təyin edin.
+    description: Read Frog-un daxili modellərindən istifadə edin və ya üçüncü tərəf provayderlər əlavə edin. 20-dən çox hazır provayder, həmçinin Chat Completions ilə uyğun API-lər və Open Responses API-ləri üçün fərdi qoşulma dəstəyi var.
     configTitle: Provayder konfiqurasiyası
     addProvider: Provayder əlavə et
-    builtInProvider: Daxili provayder
+    builtInProvider: Daxili modellər
+    thirdPartyProviders: Üçüncü tərəf provayderləri
+    builtInModel:
+      reasoningDescription: "$1 modelinin cavab verməzdən əvvəl nə qədər düşünəcəyi. Yüksək səviyyələr çətin mətnlərin öhdəsindən daha yaxşı gəlir, amma daha yavaş cavab verir və kvotanızdan daha çox istifadə edir."
+      reasoningDefault: "Defolt"
+      reasoningLevels:
+        none: "Söndürülüb"
+        minimal: "Minimal"
+        low: "Aşağı"
+        medium: "Orta"
+        high: "Yüksək"
+        xhigh: "Çox yüksək"
+      unavailableTitle:
+        temporary: "$1 müvəqqəti olaraq əlçatan deyil"
+        removed: "$1 artıq təklif olunmur"
+      unavailableDescription: "İşləyə bilmədiyi müddətdə ondan istifadə edən funksiyalar xəta verir. Davam etmək üçün onları $1 modelinə keçirin."
+      unavailableDescriptionNoAlternatives: "İşləyə bilmədiyi müddətdə ondan istifadə edən funksiyalar xəta verir. Davam etmək üçün onları başqa provayderə keçirin."
+      advanceQuotaWarning: "Standart modellərdən qat-qat çox kvota sərf edir."
     builtInAiUsage:
       title: Daxili süni intellekt kvotası
       remaining: "$1% qalıb"
@@ -168,20 +384,24 @@ options:
         videoSubtitles: Video subtitrləri
         inputTranslation: Daxil edilən mətnin tərcüməsi
         languageDetection: Dilin aşkarlanması
+        pdfTranslation: PDF tərcüməsi
+        chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
-    sponsorCtaJalapenoCloud: GLM 5.3 üçün 50% endirim əldə et
+    sponsorCtaJalapenoCloud: "Qara cümə, DS4.1 Flash 50% endirim"
+    sponsorCtaIfapi: READFROG kodu ilə +10% balans
     setApiKeyWarning:
       message: API açarını $1 səhifəsində təyin edin
     badges:
       featureCount: $1 funksiya
       sponsor: Dəstəkçi
-      sponsorJalapenoCloud: $$1 hədiyyə
+      sponsorJalapenoCloud: "1$$ + 60%"
+      sponsorIfapi: Modellər -90%
     dialog:
       title: Yeni provayder əlavə et
       groups:
         builtInProviders:
-          title: Daxili LLM provayderləri
-          description: Daxili böyük dil modeli provayderləri üçün əsas URL kimi əksər parametrləri doldurmağa ehtiyac yoxdur
+          title: Hazır LLM provayderləri
+          description: Əvvəlcədən tənzimlənmiş böyük dil modeli provayderləri — Base URL kimi əksər parametrləri doldurmağa ehtiyac yoxdur
         compatibleProviders:
           title: Uyğun API provayderləri
           description: Chat Completions ilə uyğun API-lər üçün Fərdi Chat Complete, Open Responses API-ləri üçün isə Fərdi Responses seçimindən istifadə edin.
@@ -250,15 +470,13 @@ options:
       invalidJson: Yanlış JSON formatı
     providers:
       name:
-        builtInAi: Daxili süni intellekt
-        builtInAiAdvance: Təkmil daxili süni intellekt
         customChatComplete: Fərdi Chat Complete
         customResponses: Fərdi Responses
       attribution:
-        builtInAi: Read Frog serverlərində işləyən standart model. Pro və Ultra üzvləri ondan həftəlik kvota ilə bütün funksiyalarda istifadə edə bilər; pulsuz planda isə yalnız fərdi süni intellekt əməliyyatlarında işləyir.
-        builtInAiAdvance: Yalnız Ultra üzvləri üçün Read Frog serverlərində işləyən təkmil model. Səhifə tərcüməsini, fərdi süni intellekt əməliyyatlarını və bütün digər daxili süni intellekt funksiyalarını ortaq həftəlik kvota ilə icra edir. Kvotanı standart modeldən daha sürətli sərf edir.
+        builtInAi: Read Frog tərəfindən host edilən standart model. Daxil olduqdan sonra həftəlik kvota ilə pulsuz istifadə edə bilərsiniz.
+        builtInAiAdvance: Read Frog tərəfindən host edilən təkmil model, yalnız Ultra üzvləri üçündür.
       description:
-        openai: GPT-4o kimi modellər təqdim edir
+        openai: GPT modelləri üçün OpenAI-ın rəsmi API-si
         azure: Azure üzərində yerləşdirdiyiniz OpenAI modelləri
         deepseek: Çində istifadə üçün tövsiyə olunur
         openrouter: İstifadəyə görə ödənişlə bir neçə LLM provayderi üçün vahid interfeys
@@ -267,7 +485,8 @@ options:
         anthropic: Təhlükəsizliyi və güclü mühakimə qabiliyyəti ilə tanınan Claude modelləri
         xai: Real vaxt məlumatlarına çıxışı olan Grok modellərini təqdim edən, Elon Musk tərəfindən qurulmuş süni intellekt şirkəti
         atlascloud: Yeni DeepSeek, Kimi, Qwen, Doubao, GLM və digər modellərə OpenAI ilə uyğun vahid çıxış
-        jalapenocloud: Aparıcı komandaların istifadə etdiyi korporativ səviyyəli süni intellekt indi sizin üçün də əlçatandır!
+        jalapenocloud: "GLM-5.3 40% endirim"
+        ifapi: GPT, Claude, Gemini və digərləri, rəsmi qiymətin 10%-indən başlayaraq
         siliconflow: Çin və beynəlxalq modellər üçün yüksək məhsuldarlıqlı model icrası platforması
         tensdaq: Bazar əsasında qiymət qoyan, baha sabit tarifləri aradan qaldıran yenilikçi hərrac əsaslı süni intellekt MaaS platforması
         openaiCompatible: OpenAI Chat Completions API ilə uyğun fərdi xidmət ünvanına qoşulun
@@ -309,12 +528,14 @@ options:
         inputTranslation: Daxil edilən mətnin tərcüməsi
         videoSubtitles: Video subtitrləri
         noteSuggestion: Qeyd təklifləri
+        chat: Söhbət
       descriptions:
         pageTranslation: Bütün səhifəni ikidilli və ya əvəzetmə rejimində tərcümə edir.
         selectionTranslation: "Seçdiyiniz mətni tərcümə edir; söz qeydlərinin mənası da buradan gəlir."
         inputTranslation: Mətn sahəsinə yazdığınızı göndərməzdən əvvəl tərcümə edir.
         videoSubtitles: Subtitrləri video pleyerdə göründükcə tərcümə edir.
         noteSuggestion: Seçilmiş mətn tərcümə edildikdən sonra Notebase daxilində saxlamağa dəyər sözlər təklif edir.
+        chat: "Yan paneldəki Söhbət bölməsində səhifə haqqında suallarınıza cavab verir."
     languageDetection:
       title: Dilin aşkarlanması
       description: Avtomatik tərcümədə dilin aşkarlanmasına və səsləndirmə üçün səs seçiminin dəqiqliyinə təsir edir.
@@ -375,10 +596,37 @@ options:
       patterns:
         enterUrlPattern: URL şablonu daxil edin (məsələn, example.com)
         urlPattern: URL şablonu
+    shortcuts:
+      manage: "Qısayolları idarə et"
     config:
       title: Konfiqurasiya
+      cloudSync:
+        title: "Avtomatik bulud sinxronizasiyası"
+        description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        signInHint: "Daxil olduqdan sonra əlçatandır."
+        signIn: "Daxil ol"
+        upgradeTooltip: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var"
+        lastSync: "Son sinxronizasiya: $1"
+        never: "Hələ sinxronlaşdırılmayıb"
+        syncNow: "İndi sinxronlaşdır"
+        syncing: "Sinxronlaşdırılır..."
+        result:
+          synced: "Sinxronlaşdırıldı"
+          failed: "Sinxronizasiya alınmadı. Özü yenidən cəhd edəcək."
+          signedOut: "Sinxronlaşdırmaq üçün daxil olun."
+          subscription: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var."
+          rateLimited: "Çox tez-tez sinxronlaşdırılır. Bir az sonra yenidən cəhd ediləcək."
+          outdated: "Bu versiya artıq sinxronlaşdıra bilmir. Genişləndirməni yeniləyin."
+        status:
+          retry: "Sinxronizasiya alınmadı. Növbəti cəhd: $1"
+          rateLimited: "Hələlik dayandırılıb. Növbəti sinxronizasiya: $1"
+          outdated: "Genişləndirmənin bu versiyası artıq sinxronlaşdıra bilmir. Davam etmək üçün yeniləyin."
+          signedOut: "Hesabdan çıxılıb. Sinxronizasiyanı davam etdirmək üçün yenidən daxil olun."
+          limit: "Sinxronlaşdırılan məzmun limitə çatdı, buna görə bir hissəsi sinxronlaşdırılmadı."
+          tooLarge: "Bəzi elementlər sinxronlaşdırmaq üçün çox böyükdür."
+          locked: "$1 element genişləndirmənin daha yeni versiyasını tələb edir."
       googleDrive:
-        title: Google Drive ilə bulud sinxronlaşdırması
+        title: Google Drive sinxronlaşdırması
         description: Uzaqdakı konfiqurasiya daha yenidirsə endirir, yerli konfiqurasiya daha yenidirsə yükləyir. Lüğətləriniz ayrıca faylda daşınır və bütövlükdə əvəz olunmaq yerinə termin-termin birləşdirilir.
         sync: Google Drive ilə sinxronlaşdır
         syncing: Sinxronlaşdırılır...
@@ -394,6 +642,7 @@ options:
         lastSyncTime: Son sinxronlaşdırma vaxtı
         logout: Çıxış et
         logoutSuccess: Google hesabından çıxış edildi
+        unsupported: Google Drive sinxronlaşdırması bu brauzerdə hələ mövcud deyil
         unresolved:
           title: Konfiqurasiya sinxronlaşdırmasında ziddiyyətlərin həlli
           description: Yerli və uzaqdakı konfiqurasiyalar fərqlidir. Hər sahə üçün hansı versiyanın saxlanacağını seçin.
@@ -509,20 +758,25 @@ options:
         title: Konfiqurasiyanın sıfırlanması
         description: Bütün parametrləri ilkin dəyərlərə sıfırla. Lüğətlərinizə toxunulmur.
         dialog:
+          syncNote: "Avtomatik bulud sinxronizasiyası aktivdir, buna görə bu sıfırlama digər cihazlarınıza da gedəcək."
           title: Konfiqurasiyanın sıfırlanması
           trigger: Konfiqurasiyanı sıfırla
           confirm: Təsdiqlə
           cancel: Ləğv et
           description: Bu əməliyyat bütün fərdi parametrlərinizi silib ilkin dəyərlərə qaytaracaq. Lüğətləriniz saxlanılır — silmək üçün lüğət səhifəsindən istifadə edin. Zəhmət olmasa təsdiqləyin.
-    userExperience:
-      title: İstifadəçi təcrübəsi
-      beta:
-        title: Beta imkanları
-        description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
-      analytics:
-        title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
-        tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
-        description: Xətaları tapmaqda, görünüşü təkmilləşdirməkdə və digər işlərdə bizə kömək edərək Read Frog təcrübəsini yaxşılaşdırın
+    betaExperience:
+      title: Beta imkanları
+      description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
+      features:
+        sidePanel:
+          title: Yan panel
+          description: Üzən düymədən Read Frog-u brauzerin yan panelində açın
+        cloudSync:
+          title: "Avtomatik bulud sinxronizasiyası"
+          description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        toolkit:
+          title: "Alətlər"
+          description: "Üzən düymənin üstünə alətlər düyməsi əlavə edir. İstənilən aləti onun panelindən açın və hansı alətlərin səhifədə qalacağını və sırasını seçin."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -533,6 +787,9 @@ options:
     translationMode:
       title: Tərcümə rejimi
       description: İkidilli və yalnız tərcümə rejimləri arasında keçid edin.
+    difficultWords:
+      title: Çətin sözləri axtar
+      description: Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir. Təmizləmək üçün yenidən basın.
     selectionTranslation:
       title: Seçilmiş mətnin tərcüməsi
       description: Seçdiyiniz mətni tərcümə edin.
@@ -543,6 +800,11 @@ options:
       title: Kursorla tərcümə
       description: Yalnız bir abzası tərcümə etmək üçün kursoru üzərinə gətirin və ya basıb saxlayın.
       customDescription: Abzası tərcümə etmək üçün kursor onun üzərində olarkən bu düymələri basın.
+    inputTranslation:
+      title: Daxil edilən mətnin tərcüməsi
+      description: Mətn sahəsinə yazdığınızı tərcümə edin.
+      tripleSpace: Üç boşluq
+      customDescription: Yazdığınızı tərcümə etmək üçün mətn sahəsində bu düymələri basın.
     translationHub:
       title: Tərcümə mərkəzi
       description: Tərcümə mərkəzini yeni vərəqdə açın.
@@ -552,6 +814,9 @@ options:
     selectionAnnotation:
       title: "Qeyd əlavə et"
       description: "Seçilmiş mətnin altını cızır və mənasını sətirlər arasına yazır."
+    selectionAnnotationMode:
+      title: "Qeyd rejimi"
+      description: "Alətlər panelini açmadan qeyd rejimini açır və ya bağlayır. Açıq olduqda seçdiyiniz hər mətnə qeyd əlavə olunur."
     actions:
       title: "Süni intellekt əməliyyatları"
       description: "Seçilmiş mətn üzərində süni intellekt əməliyyatı işə salın. Fərdi əməliyyatların burada təyin edənə qədər qısayolu olmur."
@@ -562,17 +827,19 @@ options:
   overlayTools:
     title: Səhifəüstü alətlər
   inputTranslation:
-    title: Daxil edilən mətnin tərcüməsi
+    title: "Yazdığınız mətn"
     pageDescription: Mətn sahələrinə yazdıqlarınızı göndərməzdən əvvəl tərcümə edin.
+    demoImageAlt: "Müştəri ilə söhbət: öz dilinizdə yazdığınız cavab göndərilməzdən əvvəl müştərinin dilinə çevrilir"
     trigger:
       title: İşə salma
-      enable:
-        title: Aktiv et
-        description: İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə basın.
+      description: İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə basın.
       threshold:
         title: İşə salma həddi
         description: Düyməyə ardıcıl basmalar arasında icazə verilən ən uzun fasilə (millisaniyə ilə). Tərcümə başlamırsa, dəyəri artırın; hələ yazarkən başlayırsa, azaldın.
         error: $1 ilə $2 arasında dəyər daxil edin
+      shortcut:
+        title: Qısayol
+        description: Yazdığınızı tərcümə etmək üçün istənilən mətn sahəsində qısayolunuzu basın.
     languages:
       title: Tərcümə dilləri
       pair:
@@ -586,12 +853,13 @@ options:
   floatingButton:
     title: Üzən düymə
     pageDescription: Üzən düymənin hansı tərəfdə yerləşdiyini, kliklədikdə nə etdiyini və harada gizləndiyini təyin edin.
+    pageDescriptionWithoutClickAction: Üzən düymənin hansı tərəfdə yerləşdiyini və harada gizləndiyini təyin edin.
     demoImageAlt: Üzən düymə nümunəsi
-    enable:
-      title: Üzən düyməni aktiv et
-      description: Read Frog funksiyalarına sürətli çıxış üçün veb səhifələrdə üzən düyməni göstərin
     display:
       title: Görünüş
+      visible:
+        title: "Üzən düyməni göstər"
+        description: "Düyməni veb səhifələrin kənarında göstərir"
       side:
         title: Düymənin tərəfi
         description: Üzən düymənin səhifənin hansı tərəfinə bərkidildiyini seçin
@@ -608,22 +876,34 @@ options:
       panel: Yan paneli aç
       translate: Səhifə tərcüməsini aktiv və ya deaktiv et
     closeMenu:
-      disableForSite: Bu sayt üçün deaktiv et
-      disableGlobally: Hər yerdə deaktiv et
+      title: Üzən düyməni gizlət
+    pageTranslationOff: "Səhifə tərcüməsi sadə rejimdə söndürülüb"
     tooltips:
       togglePageTranslation: Səhifə tərcüməsini aktiv və ya deaktiv et
+      toggleSidePanel: "Yan paneli aç və ya bağla"
       floatingButtonOptions: Üzən düymə parametrləri
       lockPosition: Mövqeyi kilidlə
       unlockPosition: Mövqenin kilidini aç
       settings: Parametrlər
-      feedback: Rəy göndər
+    toolkit:
+      title: "Alətlər"
+      tools:
+        sidePanel: "Yan panel"
+        difficultWords: "Çətin sözlər"
+        translate: "Səhifəni tərcümə et"
+      pin: "Səhifəyə bərkit"
+      unpin: "Səhifədən götür"
+      keepOnScreen:
+        title: "Düymələri ekranda saxla"
+        description: "Düymələr kənarda gizlənmək əvəzinə görünən qalır."
+      frogClick:
+        title: "Qurbağaya klik"
+        translate: "Səhifəni tərcümə et"
+        panel: "Yan paneli aç"
   selectionToolbar:
     title: Seçim alətlər paneli
     pageDescription: Mətn seçdikdə hansı əməliyyatların göründüyünü və alətlər panelinin harada açıldığını təyin edin.
     demoImageAlt: Seçim alətlər paneli nümunəsi
-    enable:
-      title: Seçim alətlər panelini aktiv et
-      description: Sürətli tərcümə, səsləndirmə və süni intellekt əməliyyatları üçün veb səhifələrdə mətn seçərkən alətlər panelini göstərin
     annotation:
       title: "Söz qeydləri"
       enable:
@@ -635,13 +915,10 @@ options:
     actions:
       title: Əməliyyatlar
       translate:
-        title: Tərcümə et
         description: Alətlər panelində tərcümə düyməsini göstərin
       speak:
-        title: Səsləndir
         description: Seçilmiş mətni ucadan oxuyan səsləndirmə düyməsini göstərin
       noteSuggestion:
-        title: Qeyd təklifləri
         description: Seçilmiş mətn süni intellekt provayderi ilə tərcümə edildikdən sonra Notebase daxilində saxlamaq üçün sözlər təklif edin
         action: Əməliyyat
         actionDescription: Təklifi yaradan əməliyyat
@@ -649,6 +926,15 @@ options:
         providerDescription: Təklifi yaradan süni intellekt provayderi
     display:
       title: Görünüş
+      visible:
+        title: "Alətlər panelini göstər"
+        description: "Mətn seçəndə alətlər panelini açır. Söndürüləndə qısayollar və kontekst menyusu işləməyə davam edir"
+      placement:
+        title: Mövqe
+        description: Alətlər panelinin seçilmiş mətnin hansı tərəfində görünəcəyini seçin. Seçilmiş tərəfdə yer yoxdursa, digər tərəfdə görünür
+        followDirection: Seçim istiqamətini izlə
+        above: Həmişə yuxarıda
+        below: Həmişə aşağıda
       opacity:
         title: Qeyri-şəffaflıq
         description: Seçim alətlər panelinin və ondan açılan geniş pəncərənin qeyri-şəffaflığını tənzimləyin
@@ -658,12 +944,13 @@ options:
         enterUrlPattern: URL şablonu daxil edin
         urlPattern: URL şablonu
     closeMenu:
-      disableForSite: Bu sayt üçün deaktiv et
-      disableGlobally: Hər yerdə deaktiv et
+      title: Seçim alətlər panelini gizlət
     errors:
       customActionFailed: Fərdi əməliyyat alınmadı
       customActionFailedFallback: Fərdi əməliyyat sorğusu alınmadı
       actionUnavailable: Seçilmiş əməliyyat əlçatan deyil
+      actionInvalid: Bu əməliyyatın ayarları bir-biri ilə ziddiyyət təşkil edir, ona görə işə salına bilmir. Düzəltmək üçün seçimlər səhifəsində açın.
+      actionNeedsUpdate: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. İstifadə etmək və ya redaktə etmək üçün genişləndirməni yeniləyin."
       missingSelection: Seçilmiş mətn yoxdur
       providerDisabled: Seçilmiş provayder deaktivdir
       providerUnavailable: Seçilmiş provayder əlçatan deyil
@@ -714,6 +1001,8 @@ options:
         outputSchema: Nəticə sxemi
         addField: Sahə əlavə et
         fieldName: Sahənin adı
+        fieldSource: "Mənbə"
+        fieldSourceModel: "Süni intellekt yazır"
         fieldType: Sahənin növü
         fieldDescription: Təsvir
         fieldDescriptionPlaceholder: Bu sahədə nəyin olacağını təsvir edin...
@@ -778,7 +1067,7 @@ options:
             condition: Məzmunu yalnız sahənin dəyəri olduqda göstərir.
             loop: Hər sahə üçün ardıcıl təkrarlanır. f.name, f.value və f.type istifadə edilə bilər.
             speak: data-speak olan istənilən element cavab hazır olduqda dəyəri (dəyər boşdursa, öz mətnini) səsli oxuyur.
-            speakLang: data-speak-lang oxunuş dilini göstərir (es və ya en-US kimi kod), beləliklə həmin dilin səsi istifadə olunur. Göstərilməsə, dil avtomatik təyin edilir; tək söz üçün bu çox vaxt səhv olur.
+            speakLang: data-speak-lang oxunuş dilini göstərir (es və ya en-US kimi kod), beləliklə həmin dilin səsi istifadə olunur. Göstərilməsə, mətn seçilmiş mətnin dilində oxunur. Yalnız hədəf dilin yazısı ilə yazıla bilən mətn, yaxud 30 və daha çox simvoldan (seçilmiş mətnin dili bilinmirsə, 200 və daha çox simvoldan) ibarət olub hədəf dildə aşkarlanan mətn hədəf dildə oxunur.
             speakAutoplay: data-speak-autoplay olan element cavab hazır olduqda özü səsli oxunur. Yalnız ilk belə element səslənir.
             status: Vəziyyətə görə üslub verir. Konteynerin data-status dəyəri streaming, done və ya error olur.
             filters: newline_to_br sətir keçidlərini saxlayır (sonda istifadə edin); lines mətni sətir siyahısına bölür.
@@ -795,6 +1084,10 @@ options:
             unquotedAttributeOutput: Bu atribut dəyərini dırnaq içinə alın, əks halda dəyər atributdan kənara çıxa bilər.
             filterIgnored: '"$1" teqində filtrlər nəzərə alınmır. Əvvəlcə filtrlənmiş dəyəri mənimsədin.'
             newlineToBrNotLast: newline_to_br yalnız çıxışın son filtri olduqda işləyir.
+            mathFilterNotLast: $1 yalnız çıxışın son filtri olduqda işləyir.
+            mathFilterInAttribute: $1 filtrini atribut dəyərinin içində istifadə etməyin. Onun çəkdiyi düsturlardakı dırnaqlar atributu bağlayır.
+            mediaFilterNotLast: media yalnız çıxışın son filtri olduqda işləyir.
+            mediaFilterInAttribute: media filtrini atribut dəyərinin içində istifadə etməyin. Onun çəkdiyi şəkil və ya səsdəki dırnaqlar atributu bağlayır.
             tooLong: Bu tərtibat $1 simvoldan uzundur və yadda saxlanıla bilməz.
             fieldNotShown: '"$1" bu tərtibatda göstərilmir.'
             reservedFieldName: '"$1" sahə adı tərtibatlarda ehtiyatda saxlanılır. Sahənin adını dəyişin.'
@@ -1059,13 +1352,22 @@ options:
   advanced:
     title: Qabaqcıl
     pageDescription: Gündəlik istifadə üçün olmayan güclü parametrlər.
+    otherSettings:
+      title: Digər parametrlər
+      pageDescription: Məxfilik və məhsulun təkmilləşdirilməsi ilə bağlı əlavə genişlənmə parametrləri.
+      userExperience:
+        title: İstifadəçi təcrübəsi
+        analytics:
+          title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
+          tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
+          description: Xətaları tapmaqda, görünüşü təkmilləşdirməkdə və digər işlərdə bizə kömək edərək Read Frog təcrübəsini yaxşılaşdırın
     glossary:
       title: Terminlər lüğəti
       pageDescription: Sizin üçün vacib olan sözlərə sabit tərcümə təyin edin və hər siyahının harada tətbiq olunacağını seçin.
       untitled: Adsız lüğət
       noGlossaries: Hələ lüğət yoxdur.
-      enable:
-        title: Aktiv et
+      appliesTo:
+        title: Tətbiq olunduğu yerlər
         description: Uyğun gələn terminləri LLM-ə göndərir ki, onları istədiyiniz kimi tərcümə etsin. Lüğət sorğunun içində göndərilir, ona görə də yalnız LLM provayderi üzərində işləyən funksiyalara tətbiq olunur.
       library:
         title: Lüğətləriniz
@@ -1165,15 +1467,30 @@ options:
           confirm: Təsdiqlə
           cancel: Ləğv et
           description: "Bütün $1 termin həmişəlik silinəcək. Bu əməliyyatı geri qaytarmaq mümkün deyil."
+  difficultWords:
+    title: Çətin sözlər
+    pageDescription: Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir. Mənasına baxmaq üçün birinə klikləyin, bildiklərinizi isə qeyd edin ki, bir daha işarələnməsin.
+    enable:
+      title: Çətin sözləri aktiv et
+      description: Axtarış düyməsini açılan pəncərədə və üzən düymədə göstərir, qısayolunu aktiv edir
+    usage:
+      title: İstifadə
+    lookupAction:
+      title: Sözə kliklədikdə işə düşür
+      description: İşarələnmiş sözə kliklədikdə açılan AI əməliyyatı. Başqasını seçməsəniz, daxili Lüğətdir.
+    levels:
+      title: Oxu səviyyəniz
+      description: Hər dilin öz səviyyəsi var. O dildə səhifəni ilk dəfə axtaranda soruşulur və bildiyiniz sözləri qeyd etdikcə tənzimlənir.
+      empty: Hələ yoxdur. Bir dildə səhifəni ilk dəfə axtaranda o dildəki səviyyəniz soruşulacaq.
+      known: Yəqin ki, ən çox işlənən $1 sözü bilirsiniz
+      loginRequired: Hər dildəki səviyyənizi görmək və dəyişmək üçün daxil olun
+      loadError: Oxu səviyyələrinizi yükləmək alınmadı. Bir az sonra yenidən cəhd edin.
   contextMenu:
     title: Kontekst menyusu
     pageDescription: Brauzerin sağ klik menyusundakı Read Frog elementlərini idarə edin.
     demoImageAlt: Kontekst menyusu nümunəsi
-    enable:
-      title: Kontekst menyusunda tərcüməni aktiv et
-      description: Səhifəni və seçilmiş mətni sürətlə tərcümə etmək üçün brauzerin sağ klik menyusuna tərcümə seçimləri əlavə edin
   translation:
-    title: Səhifə tərcüməsi
+    title: "Veb səhifələr"
     pageDescription: Səhifə tərcüməsinin rejimini, əhatəsini, təlimatlarını və sorğu hədlərini idarə edin.
     preference:
       title: Əsas parametrlər
@@ -1320,7 +1637,7 @@ options:
         error: Dəyər $1 ilə $2 arasında olmalıdır
     translationQueue:
       title: Tərcümə növbəsi
-      description: Sorğuların göndərilmə sürətini, hər sorğudakı mətn miqdarını və oxuduğunuz hissədən nə qədər sonrakı məzmunun əvvəlcədən tərcümə olunacağını təyin edin
+      description: Sorğuların göndərilmə sürətini, hər sorğudakı mətn miqdarını, hər sorğunun nə qədər gözləyə biləcəyini və oxuduğunuz hissədən nə qədər sonrakı məzmunun əvvəlcədən tərcümə olunacağını təyin edin
       manageQueue: Növbəni idarə et
       requestQueueConfig:
         title: Tərcümə sürəti
@@ -1335,6 +1652,9 @@ options:
           description: "Maksimum simvol sayı: bir süni intellekt sorğusunun daşıdığı mətn miqdarı"
         maxItemsPerBatch:
           description: "Maksimum abzas sayı: bir sorğuda neçə abzas birləşdirilir. Süni intellektdən istifadə etməyən provayderlər hər iki parametrə məhəl qoymur"
+      requestTimeout:
+        title: Sorğunun vaxt limiti
+        description: "İmtina edib yenidən cəhd etməzdən əvvəl cavab üçün neçə saniyə gözlənilir. Süni intellektin toplu sorğularına uzunluğuna görə əlavə vaxt verilir, ən çox 100 saniyə. Yavaş model tez-tez vaxt limitini keçirsə, artırın"
       preloadConfig:
         title: Öncədən tərcümə əhatəsi
         description: API xərclərinə qənaət üçün görünən sahənin altındakı məzmunun nə qədərinin öncədən tərcümə ediləcəyini idarə edin
@@ -1386,6 +1706,9 @@ options:
       title: Səs
       selectPlaceholder: Səs seçin
       noVoicesFound: Səs tapılmadı
+      readFrog:
+        title: Read Frog səsindən istifadə et
+        description: Aktiv olduqda mətn Read Frog-un, deaktiv olduqda isə Microsoft Edge-in səs xidməti ilə oxunur.
       language:
         title: Dil üçün səs
         description: Əvvəl dili, sonra onu səsləndirəcək səsi seçin. Sıfırlama Read Frog genişlənməsinin həmin dil üçün seçdiyi səsi bərpa edir.
@@ -1407,27 +1730,29 @@ options:
         description: Səsin normal səviyyədən nə qədər gur və ya zəif olacağını -100 ilə 100 faiz arasında təyin edin.
       error: $1 ilə $2 arasında tam ədəd daxil edin
   videoSubtitles:
-    title: Video subtitrləri
+    title: "Videolar"
     pageDescription: İzləyərkən subtitrləri ayrıca provayder, üslub və sorğu parametrləri ilə tərcümə edin.
     preference:
       title: Əsas parametrlər
       enable:
         title: Video subtitrlərini aktiv et
-        description: YouTube, X və Netflix-də video pleyerin idarəetmə panelinə tərcümə düyməsi əlavə edir.
-      autoStart:
-        title: Açılan kimi tərcümə et
-        description: Düyməyə basmadan video yüklənən kimi tərcüməyə başlayın.
+        description: "Hər sayt üçün seçin: söndürülüb, əl ilə (pleyerdəki tərcümə düyməsi ilə başlayır) və ya avtomatik (video açılan kimi başlayır)."
+        mode:
+          off: "Söndürülüb"
+          manual: "Əl ilə"
+          auto: "Avtomatik"
       aiSegmentation:
         title: Süni intellektlə ağıllı seqmentləşdirmə
         description: Süni intellekt subtitrləri cümlələrə yenidən bölür. Tərcümələr daha gec gəlir. Güclü LLM tələb olunur; zəif modellər sətirləri buraxa və ya sürüşdürə bilər.
       wordLookupAction:
         title: Söz axtarışı əməliyyatı
         description: Altyazıdakı sözə kliklədikdə işə düşən AI əməliyyatı. Standart olaraq lüğətdir; öz əməliyyatınızı seçə bilərsiniz.
+      pauseOnHover:
+        title: Üzərinə gələndə dayandır
+        description: Göstərici altyazıların üzərində bir müddət qalanda videonu dayandırır, göstərici çəkiləndə oxutmaya davam edir. Axtarmaq üçün sözə klikləmək həmişə dayandırır.
     aiQuota:
       title: Süni intellekt subtitrlərinin kvotası
       description: Süni intellektlə nitqin tanınması istənilən video üçün dəqiq subtitrlər yaradır
-      launchBonusPromo: Əlavə 300 dəqiqə transkripsiya üçün $1 tarixindən əvvəl abunə olun
-      loginRequired: Süni intellekt subtitrlərinin kvotasını görmək üçün daxil olun
       upgradeRequired: Süni intellekt subtitrləri üçün Pro və ya Ultra abunəliyi tələb olunur
       pools:
         subscription: Aylıq kvota
@@ -1450,6 +1775,7 @@ options:
         title: Tərcümənin mövqeyi
         above: Yuxarıda
         below: Aşağıda
+      blurTranslation: Tərcüməni bulanıqlaşdır
       generalSettings: Ümumi
       mainSubtitle: Əsas subtitr
       translationSubtitle: Tərcümə subtitri
@@ -1503,7 +1829,7 @@ options:
           videoSummary: Videonun xülasəsi (süni intellektlə ağıllı kontekst tələb olunur)
     subtitlesQueue:
       title: Subtitr növbəsi
-      description: Subtitr sorğularının göndərilmə sürəti və hər sorğudakı sətir sayı
+      description: Subtitr sorğularının göndərilmə sürəti, hər sorğudakı sətir sayı və hər sorğunun nə qədər gözləyə biləcəyi
       manageQueue: Növbəni idarə et
       requestQueueConfig:
         title: Tərcümə sürəti
@@ -1518,6 +1844,9 @@ options:
           description: "Maksimum simvol sayı: bir süni intellekt sorğusunun daşıdığı mətn miqdarı"
         maxItemsPerBatch:
           description: "Maksimum subtitr sətri sayı: bir sorğuda neçə sətir birləşdirilir. Süni intellektdən istifadə etməyən provayderlər hər iki parametrə məhəl qoymur"
+      requestTimeout:
+        title: Sorğunun vaxt limiti
+        description: "İmtina edib yenidən cəhd etməzdən əvvəl cavab üçün neçə saniyə gözlənilir. Süni intellektin toplu sorğularına uzunluğuna görə əlavə vaxt verilir, ən çox 100 saniyə. Yavaş model tez-tez vaxt limitini keçirsə, artırın"
     cache:
       title: Keş
       clearCache:
@@ -1530,6 +1859,107 @@ options:
           confirm: Təsdiqlə
           cancel: Ləğv et
           description: Keşdəki bütün süni intellekt seqmentləşdirmə nəticələri silinəcək. Növbəti dəfə süni intellekt seqmentləşdirməsi aktiv halda video açdıqda subtitrlər yenidən işlənəcək.
+  simpleMode:
+    title: "Sadə rejim"
+    pageDescription: "Söndürdüyünüz funksiya sanki quraşdırılmayıb: veb səhifələrdə görünmür və qısayolları işləmir. Ayarları saxlanılır, ona görə də yenidən yandıranda hər şey əvvəlki kimi olur."
+    drawerDescription: "Söndürdüyünüz funksiyalar heç yerdə görünmür. Ayarları saxlanılır"
+    tips:
+      title: "Məsləhətlər"
+      siteIntros:
+        title: "Saytlarda funksiyaların təqdimatı"
+        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
+    features:
+      title: "Funksiyalar"
+      customActions:
+        title: "Fərdi süni intellekt əməliyyatları"
+        description: "Seçim alətlər panelində və sağ klik menyusunda olan süni intellekt əməliyyatları, daxili Lüğət və Cümlə təhlili də daxil olmaqla"
+      pageTranslation:
+        title: "Səhifə tərcüməsi"
+        description: "Veb səhifələri bütövlükdə tərcümə edir"
+        hover:
+          title: "Kursorla tərcümə"
+          description: "Yalnız bir abzası tərcümə etmək üçün kursoru üzərinə gətirin və ya basıb saxlayın"
+      videoSubtitles:
+        title: "Video subtitrləri"
+        description: "Video pleyerlərə tərcümə olunmuş subtitr düyməsi əlavə edir"
+      inputTranslation:
+        title: "Daxil edilən mətnin tərcüməsi"
+        description: "İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə və ya təyin etdiyiniz qısayolu basın"
+      floatingButton:
+        title: "Üzən düymə"
+        description: "Read Frog funksiyalarına sürətli çıxış üçün veb səhifələrdə üzən düyməni göstərin"
+      selectionToolbar:
+        title: "Seçim alətlər paneli"
+        description: "Sürətli tərcümə, səsləndirmə və süni intellekt əməliyyatları üçün veb səhifələrdə mətn seçərkən alətlər panelini göstərin"
+        annotation:
+          title: "Söz qeydləri"
+          description: "Seçilmiş sözün və ya ifadənin altını cızır və mənasını sətirlər arasına yazır"
+        translate:
+          title: "Seçilmiş mətnin tərcüməsi"
+          description: "Alətlər panelində tərcümə düyməsini göstərin"
+          noteSuggestion:
+            title: "Qeyd təklifləri"
+            description: "Seçilmiş mətn süni intellekt provayderi ilə tərcümə edildikdən sonra Notebase daxilində saxlamaq üçün sözlər təklif edin"
+        speak:
+          title: "Səsləndir"
+          description: "Seçilmiş mətni ucadan oxuyan səsləndirmə düyməsini göstərin"
+      contextMenu:
+        title: "Kontekst menyusu"
+        description: "Brauzerin sağ klik menyusundakı Read Frog elementləri"
+      translationHub:
+        title: "Tərcümə mərkəzi"
+        description: "Mətni eyni anda bir neçə modellə tərcümə edin"
+      glossary:
+        title: "Terminlər lüğəti"
+        description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
+  gift:
+    title: "Pro hədiyyə et"
+    pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
+    createInvite: "Dəvət linki yarat"
+    createInviteError: "Dəvət linki yaradılmadı"
+    loadError: "Hədiyyə yerləriniz yüklənmədi. Bir az sonra yenidən cəhd edin."
+    slotsLeft: "$2 yerdən $1 qalıb"
+    slotsUsedUp: "Bu ilin $1 yerinin hamısı hədiyyə edilib"
+    nextSlots: "Gələn ilin yerləri $1 tarixində açılır"
+    dialog:
+      title: "Dostlarına bir ay Pro hədiyyə et"
+      description: "İllik üzv kimi bu il $1 dostuna hədiyyə edə bilərsən."
+      friendLabel: "Dost"
+      friendValue: "Bir ay pulsuz Pro"
+      friendNote: "Alarkən kart əlavə edir"
+      youLabel: "Sən"
+      youValue: "10 milyon token"
+      youNote: "Dostun sınaqdan sonra ödəyəndə"
+      later: "İndi yox"
+      go: "Hədiyyə et"
+    album:
+      title: "Read Frog marka albomu"
+      count: "$1 marka"
+      stampValue: "1 ay"
+      slot:
+        next: "Hədiyyə et"
+        empty: "Boş"
+        pending: "Gözləyir"
+        trialing: "Sınaqda"
+        paid: "+10 milyon"
+        canceled: "Ləğv edilib"
+    sent:
+      title: "Göndərilənlər"
+      pendingTitle: "Dostun gözlənilir"
+      pendingExpires: "$1 tarixinədək etibarlıdır"
+      trialing: "Sınaqda · $1 bitir"
+      trialingNoDate: "Sınaqda"
+      paid: "Ödənilib · 10 milyon token aldın"
+      canceled: "Sınaqda ləğv edilib · yer geri qayıtmır"
+      friendDeleted: "Silinmiş hesab"
+      copy: "Linki kopyala"
+      copied: "Kopyalandı"
+    how:
+      title: "Dostlar necə alır"
+      step1: "Göndərdiyin linki açıb Read Frog-a daxil olur"
+      step2: "Kart əlavə edib bir aylıq pulsuz Pro sınağına başlayır"
+      step3: "Bitməmiş ləğv etsə ödəmir; ödəsə, sən 10 milyon token alırsan"
+      eligibility: "Yalnız heç vaxt Pro və ya Ultra almamış hesablar"
   whatsNew:
     title: Yeniliklər
     postType:
@@ -1548,7 +1978,7 @@ translateService:
   title: Tərcümə xidməti
   description: Yalnız veb səhifənin tərcüməsi üçün
   builtInModels: Daxili modellər
-  llmModels: LLM modelləri
+  llmModels: Üçüncü tərəf modelləri
   normalTranslator: Adi tərcüməçilər
   selectServices: Xidmətləri seçin
   translationProviders: Tərcümə provayderləri
@@ -1562,19 +1992,42 @@ languageLevels:
   intermediate: Orta
   advanced: Yüksək
 noAPIKeyConfig:
-  warning: Süni intellekt modellərindən istifadə etmək istəyirsinizsə, əvvəlcə parametrlər səhifəsində API açarını təyin edin
+  warning: Əvvəlcə parametrlər səhifəsində bu provayder üçün API açarını təyin edin
   warningWithLink:
     youMust: Əvvəlcə
     setTheAPIKey: API açarını
     firstOnThe: təyin etmək üçün
     optionsPage: parametrlər
     page: səhifəsinə keçin
+configReference:
+  reselect: Yenidən seçin
+  reselectProvider: Seçimlər səhifəsində yenidən bir provayder seçin.
+  actionNeedsFix: Düzəldilməlidir
 languageDetection:
   llmFailed: LLM ilə dilin aşkarlanması alınmadı, əsas aşkarlama üsuluna qayıdıldı
 translation:
   sameLanguage: Mənbə və hədəf dilləri fərqli olmalıdır
   autoModeSameLanguage: Aşkarlanan '$1' dili hədəf dili ilə eynidir
   extensionContextInvalidated: Genişlənmə yeniləndi. Bu səhifəni yeniləyib yenidən cəhd edin.
+  inputTranslationFailed: "Daxil edilən mətnin tərcüməsi alınmadı"
+pageDiagnosis:
+  title: "Səhifə diaqnostikası"
+  summary: "$1 tərcümə olundu, $2 tərcümə olunmadı"
+  empty: "Hələ göstəriləcək heç nə yoxdur. Səhifə tərcüməsini yandırın, sonra bunu yenidən açın."
+  emptyWhileTranslating: "Hələ göstəriləcək heç nə yoxdur. Səhifə tərcüməsi abzaslara çatdıqca onlar burada görünəcək."
+  framesNotIncluded: "Daxil edilmiş çərçivələrin içindəki mətn burada nəzərə alınmır."
+  hint: "Abzaslarını səhifədə işarələmək üçün bir səbəbə klikləyin."
+  close: "Bağla"
+  unavailable: "Read Frog bu səhifədə işləyə bilmir"
+  reasons:
+    noProse: "Tərcümə ediləcək söz yoxdur"
+    tooShort: "Tərcümə üçün çox qısadır"
+    targetLanguage: "Artıq hədəf dilinizdədir"
+    skipLanguage: "Atladığınız dildədir"
+    noTranslationNeeded: "Süni intellekt tərcüməyə ehtiyac olmadığını dedi"
+    sameAsSource: "Tərcümə orijinalla eynidir"
+    emptyResult: "Xidmət heç nə qaytarmadı"
+    error: "Tərcümə alınmadı"
 annotation:
   annotate: "Qeyd əlavə et"
   enterMode: "Qeyd rejimi"
@@ -1589,14 +2042,59 @@ annotation:
   failed: "Mənanı almaq mümkün olmadı"
   remove: "Qeydi sil"
 speak:
+  readAloudIn: Səsləndirmə dili
+  auto: Avtomatik
+  fallbackVoice: ehtiyat səs
+  moreLanguages: Digər dillər…
   languageDetectionFallback: Yerli dil aşkarlanmasına keçildi
   languageDetectionSettingsHint: Ayarlarda işlək LLM seçin və ya yerli aşkarlamaya keçin.
   fetchingAudio: Səs yaradılır...
   playingAudio: Səs oxudulur...
   failedToGenerateSpeech: Nitq yaratmaq mümkün olmadı
+  failedToPlaySound: Səsi səsləndirmək mümkün olmadı
+  playbackBlocked: Safari səsi yalnız səhifəyə klik etdikdən dərhal sonra səsləndirir. Yenidən cəhd edin.
+  useReadFrogVoice: Read Frog səsinə keç
+  readFrogVoiceDailyLimit: Read Frog səsi üçün bugünkü limitə çatdınız. Sonra yenidən cəhd edin və ya Mətnin səsləndirilməsi ayarlarında onu söndürün.
+  readFrogVoiceUnavailable: Read Frog səsi hazırda əlçatan deyil. Yenidən cəhd edin və ya Mətnin səsləndirilməsi ayarlarında onu söndürün.
   noTextSelected: Mətn seçilməyib
   openaiNotConfigured: OpenAI provayderi tənzimlənməyib və ya aktiv deyil
   openaiApiKeyNotConfigured: OpenAI API açarı təyin edilməyib
+pdfViewerButton:
+  open: "Read Frog-da aç"
+  opening: "Açılır…"
+  hide: "Bu səhifədə gizlət"
+  openReader: "PDF oxuyucunu aç"
+  readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
+  failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
+  tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+siteIntro:
+  close: "Bağla"
+  neverShow: "Gizlət"
+  mcpChatgpt:
+    title: "ChatGPT sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra ChatGPT sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  mcpClaude:
+    title: "Claude sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra Claude sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  paper:
+    title: "Məqaləni tam tərcümə edin"
+    description: "Düsturlar, cədvəllər və şəkillər yerində, orijinalın yanında qalır."
+    action: "PDF-i tərcümə et"
+  ebook:
+    title: "Bu kitabı iki dildə oxuyun"
+    description: "EPUB-u Read Frog-da açın; hər abzas tərcüməsinin yanında."
+    action: "Oxuyucunu aç"
+  dictionary:
+    title: "Axtardığınız sözləri saxlayın"
+    description: "Sözləri elə səhifədə axtarın, cümləsi ilə birlikdə saxlayın və unutmazdan əvvəl təkrarlayın."
+    action: "Notebase haqqında"
+hideMenu:
+  untilReload: Səhifəni yeniləyənə qədər
+  onSite: $1 saytında
+  onAllSites: Bütün saytlarda
+  restoreHint: "$1 bölməsində yenidən göstərə bilərsiniz."
 action:
   copy: Köçür
   copied: Köçürüldü
@@ -1681,6 +2179,7 @@ subtitles:
   requestAiSubtitles: Süni intellekt subtitrləri istə
   usingAiSubtitles: Süni intellekt subtitrlərindən istifadə olunur
   settings: Subtitr ayarları
+  autoStartOnPlatform: "$1 üzərində avtomatik başlat"
   toggle:
     enabled: Subtitr tərcüməsi aktivdir
     disabled: Subtitr tərcüməsi deaktivdir
@@ -1718,7 +2217,9 @@ subtitles:
     aiSubscriptionRequired: Süni intellekt subtitrləri üçün Pro və ya Ultra abunəliyi tələb olunur
     aiPaymentRequired: Süni intellekt subtitrləri yaratmağa davam etmək üçün ödəniş üsulunuzu yeniləyin
     aiVideoTooLong: Bu video süni intellekt subtitrləri üçün həddindən artıq uzundur
-    aiLiveReplayUnsupported: Canlı yayım yazıları üçün süni intellekt subtitrləri hələ əlçatan deyil
+    aiVideoMismatch: Bu video aid olduğu paylaşıma uyğun gəlmir. Paylaşımın öz səhifəsini açıb yenidən cəhd edin
+    aiLiveReplayUnsupported: Canlı yayımlar və onların yazıları üçün süni intellekt subtitrləri hələ əlçatan deyil
+    aiLiveStreamUnsupported: Canlı yayım davam edərkən süni intellekt subtitrləri hələ əlçatan deyil. Yazısı yayımlandıqdan sonra sorğu göndərin
     aiStillProcessing: Transkripsiya hələ davam edir. Nəticəni almaq üçün bir neçə dəqiqə sonra yenidən klikləyin
     aiRequestFailed: Süni intellekt subtitr sorğusu alınmadı, daha sonra yenidən cəhd edin
     aiNoResponse: Süni intellekt xidməti cavab vermədi, orijinal mətndən istifadə olunur
@@ -1737,10 +2238,56 @@ hostedAi:
     serviceUnavailable: Müvəqqəti olaraq əlçatan deyil
     usedPercent: "İstifadə edilmiş kvota: $1%"
     resetsAt: "$1 vaxtında yenilənir"
+  requestId:
+    label: "Sorğu ID-si:"
+    copy: "Sorğu ID-sini köçür"
   errors:
     rateLimited: Həddindən artıq sorğu var, daha sonra yenidən cəhd edin.
     guestRateLimited: Qonaq sorğularının sayı həddindən artıq çoxdur. Daha sonra yenidən cəhd edin.
     userRateLimited: Həddindən artıq sorğu var. Daha sonra yenidən cəhd edin.
+    modelUnavailable: "$1 hazırda işləmir. Onun əvəzinə $2 modelini sınayın."
+    modelUnavailableNoAlternatives: "$1 hazırda işləmir və sizin üçün başqa daxili süni intellekt modeli yoxdur. Daha sonra yenidən cəhd edin."
+    modelBusy: "$1 hazırda çox yüklənib. Bir azdan yenidən cəhd edin və ya $2 modelinə keçin."
+    modelBusyNoAlternatives: "$1 hazırda çox yüklənib. Bir azdan yenidən cəhd edin."
+  unavailable:
+    temporary: "$1 müvəqqəti olaraq əlçatan deyil. Onun əvəzinə $2 modelini sınayın."
+    temporaryNoAlternatives: "$1 müvəqqəti olaraq əlçatan deyil. Daha sonra yenidən cəhd edin."
+    removed: "$1 artıq təklif olunmur. Onun əvəzinə $2 modelini sınayın."
+    removedNoAlternatives: "$1 artıq təklif olunmur. Başqa provayder seçin."
+  actions:
+    chooseModel: "Model seçin"
+  builtInAiPrompt:
+    logInTitle: "Daxili süni intellektdən istifadə üçün daxil olun"
+    logInDescription: "Daxil olduqda daxili süni intellekt pulsuzdur: həftədə təxminən 120 000 token."
+    upgradeTitle: "Bu həftənin daxili süni intellekti bitdi"
+    upgradeDescription: "Pro ayda təxminən 3 000, Ultra isə 10 000 veb səhifə tərcümə edir."
+    upgradeDescriptionPro: "Ultra ayda təxminən 10 000 veb səhifə tərcümə edir."
+    useMachineTranslation: "Maşın tərcüməsindən istifadə et"
+    switched: "$1 indi $2 istifadə edir."
+    switchFailed: "Maşın tərcüməsinə keçmək alınmadı. Yenidən cəhd edin."
+    upgradeToPro: "Pro-ya keç"
+    sharedQuotaNote: "Bütün daxili süni intellekt funksiyaları bu kvotanı paylaşır, kvota hər 7 gündən bir yenilənir. Rəqəmlər yalnız bu funksiyadan istifadə etdiyiniz hal üçün hesablanıb."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro-ya keçin, bu subtitrlər dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 200 saat video subtitri, pulsuz planda təxminən 3 saat"
+        benefit2: "Ayda 300 dəqiqə süni intellekt subtitri, subtitri olmayan videolar üçün də"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      pageTranslation:
+        description: "Pro-ya keçin, bu səhifə dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 3 000 veb səhifə, pulsuz planda təxminən 50"
+        benefit2: "Ayda təxminən 5 000 PDF səhifəsi, düsturlar və cədvəllər yerində qalır"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      selectionTranslation:
+        description: "Pro-ya keçin, seçim tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 60 000 seçim tərcüməsi, pulsuz planda təxminən 1 000"
+        benefit2: "Axtardığınız hər sözü saxlayın və limitsiz təkrarlayın"
+        benefit3: "Ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+      inputTranslation:
+        description: "Pro-ya keçin, daxil edilən mətnin tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 40 000 daxiletmə tərcüməsi, pulsuz planda təxminən 700"
+        benefit2: "Yenidən yazmaq və cilalamaq üçün ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
 hotkey:
   control: Ctrl düyməsi
   alt: Option düyməsi
@@ -1769,183 +2316,46 @@ translationHub:
   translationFailed: Tərcümə alınmadı
   translationFailedFallback: Tərcümə alınmadı
   retryTranslation: Yenidən tərcümə et
-languages:
-  eng: İngilis dili
-  cmn: Sadələşdirilmiş çin dili
-  cmnHant: Ənənəvi çin dili
-  yue: Kanton dili
-  spa: İspan dili
-  rus: Rus dili
-  arb: Ərəb dili
-  ben: Benqal dili
-  hin: Hindi dili
-  por: Portuqal dili
-  ind: İndoneziya dili
-  jpn: Yapon dili
-  fra: Fransız dili
-  deu: Alman dili
-  jav: Yava dili
-  kor: Koreya dili
-  tel: Teluqu dili
-  vie: Vyetnam dili
-  mar: Marathi dili
-  ita: İtalyan dili
-  tam: Tamil dili
-  tur: Türk dili
-  urd: Urdu dili
-  guj: Qucarat dili
-  pol: Polyak dili
-  ukr: Ukrayna dili
-  kan: Kannada dili
-  mai: Maythili dili
-  mal: Malayalam dili
-  pes: Fars dili
-  mya: Birma dili
-  swh: Suahili dili
-  sun: Sunda dili
-  ron: Rumın dili
-  pan: Pəncab dili
-  bho: Bhocpuri dili
-  amh: Amhar dili
-  hau: Hausa dili
-  fuv: Fulani dili
-  bos: Bosniya dili
-  hrv: Xorvat dili
-  nld: Niderland dili
-  srp: Serb dili
-  tha: Tay dili
-  ckb: Mərkəzi kürd dili
-  yor: Yoruba dili
-  uzn: Özbək dili
-  zlm: Malay dili
-  ibo: İqbo dili
-  npi: Nepal dili
-  ceb: Sebuano dili
-  skr: Saraiki dili
-  tgl: Taqaloq dili
-  hun: Macar dili
-  azj: Azərbaycan dili
-  sin: Sinhala dili
-  koi: Komi-permyak dili
-  ell: Yunan dili
-  ces: Çex dili
-  mag: Maqahi dili
-  run: Rundi dili
-  bel: Belarus dili
-  plt: Malaqasi dili
-  qug: Çimboraso dağlıq kiçua dili
-  mad: Madura dili
-  nya: Çeva dili
-  zyb: Çjuan dili
-  pbu: Puştu dili
-  kin: Kinyaruanda dili
-  zul: Zulu dili
-  bul: Bolqar dili
-  swe: İsveç dili
-  lin: Linqala dili
-  som: Somali dili
-  hms: Tsyandun myao dili
-  hnj: Hmonq nyua dili
-  ilo: İlokano dili
-  kaz: Qazax dili
-  heb: İvrit dili
-  nob: Norveç bokmol dili
-  nno: Norveç nünorsk dili
-  afr: Afrikaans dili
-  sqi: Alban dili
-  asm: Assam dili
-  eus: Bask dili
-  bre: Breton dili
-  cat: Katalan dili
-  cos: Korsika dili
-  cym: Uels dili
-  dan: Danimarka dili
-  div: Divehi dili
-  epo: Esperanto dili
-  ekk: Eston dili
-  fao: Farer dili
-  fij: Fici dili
-  fin: Fin dili
-  fry: Qərbi friz dili
-  gla: Şotland kelt dili
-  gle: İrland dili
-  glg: Qalisiya dili
-  grn: Quarani dili
-  hat: Haiti kreol dili
-  haw: Havay dili
-  hye: Erməni dili
-  ido: İdo dili
-  ina: İnterlinqva dili
-  isl: İsland dili
-  kat: Gürcü dili
-  khm: Kxmer dili
-  kir: Qırğız dili
-  lao: Laos dili
-  lat: Latın dili
-  lvs: Latış dili
-  lit: Litva dili
-  ltz: Lüksemburq dili
-  mkd: Makedon dili
-  mlt: Malta dili
-  mon: Monqol dili
-  mri: Maori dili
-  nso: Şimali soto dili
-  oci: Oksitan dili
-  ori: Oriya dili
-  orm: Oromo dili
-  prs: Dəri dili
-  san: Sanskrit dili
-  slk: Slovak dili
-  slv: Sloven dili
-  smo: Samoa dili
-  sna: Şona dili
-  snd: Sindhi dili
-  sot: Cənubi soto dili
-  tah: Taiti dili
-  tat: Tatar dili
-  tgk: Tacik dili
-  tir: Tiqrinya dili
-  ton: Tonqa dili
-  tsn: Tsvana dili
-  tuk: Türkmən dili
-  uig: Uyğur dili
-  vol: Volapük dili
-  wol: Volof dili
-  xho: Kosa dili
-  ydd: İdiş dili
-  aka: Akan dili
-  bam: Bambara dili
-  bis: Bislama dili
-  bod: Tibet dili
-  che: Çeçen dili
-  chv: Çuvaş dili
-  dzo: Dzonqxa dili
-  ewe: Eve dili
-  kab: Kabil dili
-  lug: Luqanda dili
-  oss: Osetin dili
-  ssw: Svati dili
-  ven: Venda dili
-  war: Varay dili
-  nde: Şimali ndebele dili
-  nbl: Cənubi ndebele dili
-  pam: Pampanqa dili
-  hil: Hiliqaynon dili
-  bcl: Mərkəzi bikol dili
-  min: Minanqkabau dili
-  ace: Açeh dili
-  bug: Buqi dili
-  ban: Bali dili
-  bjn: Bancar dili
-  mak: Makassar dili
-  sas: Sasak dili
-  tet: Tetum dili
-  cha: Çamorro dili
-  niu: Niue dili
-  tvl: Tuvalu dili
-  gil: Kiribati dili
-  mah: Marşall dili
-  pau: Palau dili
-  wls: Uollis dili
-  rar: Rarotonqa dili
-  hif: Fici hindi dili
+difficultWords:
+  name: Çətin sözlər
+  scan: Sözləri axtar
+  clear: Təmizlə
+  clearCount: $1 çətin sözü təmizlə
+  scanTooltip: Yəqin ki, bilmədiyiniz sözləri daim işarələyir
+  clearTooltip: İşarələri silir və dayanır
+  translationOnlyUnavailable: Səhifədə orijinal mətn saxlamayan "Yalnız tərcümə" rejimində əlçatan deyil
+  unavailableHere: Read Frog bu səhifədə aktiv deyil
+  unavailableHereHint: Bu səhifə Read Frog quraşdırılmadan və ya yenilənmədən əvvəl açılıbsa, onu yeniləyin və yenidən cəhd edin.
+  known: Bilirəm
+  knownDescription: Bilinən kimi qeyd et. Bu söz nə bu səhifədə, nə də digərlərində bir daha işarələnməyəcək.
+  markKnown: Bu sözü bilirəm
+  markedKnown: Bilinən kimi qeyd edildi
+  undo: Geri al
+  offline: Hazırda serverə qoşulmaq mümkün deyil. Bağlantı bərpa olunanda axtarış özü davam edəcək.
+  empty: Bu səhifədə axtarılacaq abzas yoxdur
+  signInRequired: Çətin sözləri axtarmaq üçün daxil olun
+  restricted: Çətin sözlər beta mərhələsindədir və hələ hesabınız üçün açıq deyil
+  dailyLimit: "Bugünkü çətin söz limitinə çatdınız. Yenilənmə vaxtı: $1."
+  unsupportedBrowser: Bu brauzer səhifədəki sözləri işarələyə bilmir. Çətin sözlərdən istifadə etmək üçün brauzeri yeniləyin.
+  spotCheck:
+    title: Bu sözü bilirsinizmi?
+    known: Bilirəm
+    unknown: Bilmirəm
+    note: Cavab versəniz, növbəti dəfə çətin sözlər daha dəqiq işarələnəcək.
+    dismiss: İndi yox
+    progress: Sual $1/$2
+  level:
+    title: "$1: oxu səviyyəniz necədir?"
+    description: Ən yaxın olanı seçin. Əvvəlcə hansı sözlərin işarələnəcəyini bu müəyyən edir.
+    footer: Bildiyiniz sözləri qeyd etdikcə özü tənzimlənir.
+    later: İndi yox
+    unsure: Əmin deyiləm
+    saveFailed: Səviyyənizi yadda saxlamaq alınmadı. Bir az sonra yenidən cəhd edin.
+    descriptions:
+      A1: Elanlar, afişalar və kataloqlardakı kimi tanış adlar, sözlər və çox sadə cümlələr
+      A2: Çox qısa, sadə mətnlər; reklam, menyu və cədvəllərdə lazım olanı tapmaq; qısa şəxsi məktublar
+      B1: Əsasən gündəlik dildə, gündəlik həyat və ya işlə bağlı mətnlər; şəxsi məktublarda hadisələrin, hisslərin və arzuların təsviri
+      B2: Müəllifin aydın mövqe tutduğu aktual məsələlərə dair məqalə və hesabatlar; müasir bədii nəsr
+      C1: Üslub fərqlərini seçərək oxunan uzun, mürəkkəb faktiki və bədii mətnlər; öz sahənizdən kənar ixtisas məqalələri və uzun texniki təlimatlar
+      C2: Təlimatlar, ixtisas məqalələri və bədii əsərlər kimi quruluşu və dili mürəkkəb abstrakt mətnlər də daxil olmaqla, demək olar ki, hər cür yazılı dil
+      unsure: A2 kimi sayılır. Aşağıdan başlamaq daha yaxşıdır; artıq işarələr bildiyiniz sözləri qeyd etməklə tez düzəlir, çox az olanda isə klikləməyə heç nə qalmır.

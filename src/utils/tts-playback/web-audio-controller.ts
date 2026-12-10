@@ -4,67 +4,131 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 
-/** Safari must resume audio in the page's click handler, before synthesis awaits. */
+export const PLAYBACK_BLOCKED_MESSAGE = "[PLAYBACK_BLOCKED] The browser blocked audio playback"
+
+interface PlaybackRun {
+  requestId: string
+  resolve: (response: TTSPlaybackStartResponse) => void
+  reject: (error: unknown) => void
+  // Set once its audio has started.
+  source?: AudioBufferSourceNode
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64)
+  const buffer = new ArrayBuffer(binary.length)
+  const bytes = new Uint8Array(buffer)
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return buffer
+}
+
+/**
+ * Plays synthesized speech in the document that asked for it, through Web Audio.
+ *
+ * For Safari, which has no offscreen document and whose extension background
+ * cannot play audio. Safari starts an AudioContext only within a few seconds
+ * of the user's click (navigator.userActivation.isActive). Once started, it
+ * resumes without a click, so the later chunks of a long text play too.
+ * A running context keeps the Mac from sleeping even when it is silent, so the
+ * context runs only while a chunk plays.
+ * Decoded audio has no URL, so a page's CSP cannot block it the way it blocks
+ * a blob: <audio>.
+ *
+ * One chunk plays at a time: a new play() stops the one before.
+ */
 export class WebAudioPlaybackController {
   private context: AudioContext | null = null
-  private generation = 0
-  private active: {
-    requestId: string
-    source: AudioBufferSourceNode
-    resolve: (result: TTSPlaybackStartResponse) => void
-  } | null = null
-  private pendingRequestId: string | null = null
+  // The resume() a click started. Safari never settles one it refused.
+  private unlocking: Promise<void> | undefined
+  // Whether that resume() has settled, so the context resumes without a click.
+  private unlocked = false
+  private run: PlaybackRun | null = null
 
-  prepare(): Promise<void> {
-    this.context ??= new AudioContext()
-    return this.context.resume()
+  /**
+   * Starts the context the first time the user clicks, which is when Safari
+   * allows it (navigator.userActivation.isActive). Call it from the click
+   * handler, before anything is awaited.
+   */
+  prepare(): AudioContext {
+    const context = (this.context ??= new AudioContext())
+    if (!this.unlocked && navigator.userActivation.isActive) {
+      this.unlocking = context.resume().then(() => {
+        this.unlocked = true
+        this.suspendIfIdle()
+      })
+    }
+    return context
   }
 
-  async play(request: TTSPlaybackStartRequest): Promise<TTSPlaybackStartResponse> {
+  play(request: TTSPlaybackStartRequest): Promise<TTSPlaybackStartResponse> {
     this.stop({ reason: "interrupted" })
-    const generation = this.generation
-    this.pendingRequestId = request.requestId
-    const context = this.context
-    if (context?.state !== "running") {
-      throw new Error("Click Speak again to enable Safari audio playback.")
-    }
-    const bytes = Uint8Array.from(atob(request.audioBase64), (char) => char.charCodeAt(0))
-    const buffer = await context.decodeAudioData(bytes.buffer)
-    if (generation !== this.generation) return { ok: false, reason: "stopped" }
-
-    return new Promise((resolve, reject) => {
-      const source = context.createBufferSource()
-      source.buffer = buffer
-      source.connect(context.destination)
-      this.active = { requestId: request.requestId, source, resolve }
-      source.onended = () => {
-        source.disconnect()
-        this.active = null
-        this.pendingRequestId = null
-        resolve({ ok: true })
-      }
-      try {
-        source.start()
-      } catch (error) {
-        source.onended = null
-        source.disconnect()
-        this.active = null
-        this.pendingRequestId = null
-        reject(error)
-      }
+    const context = this.prepare()
+    return new Promise<TTSPlaybackStartResponse>((resolve, reject) => {
+      const run: PlaybackRun = { requestId: request.requestId, resolve, reject }
+      this.run = run
+      void this.start(run, context, request.audioBase64)
     })
   }
 
-  stop(request: TTSPlaybackStopRequest = {}): void {
-    if (request.requestId && request.requestId !== this.pendingRequestId) return
-    this.generation++
-    this.pendingRequestId = null
-    const active = this.active
-    this.active = null
-    if (!active) return
-    active.source.onended = null
-    active.source.stop()
-    active.source.disconnect()
-    active.resolve({ ok: false, reason: request.reason ?? "stopped" })
+  stop({ requestId, reason = "stopped" }: TTSPlaybackStopRequest = {}): void {
+    const run = this.run
+    if (!run || (requestId && requestId !== run.requestId)) {
+      return
+    }
+    this.run = null
+    if (run.source) {
+      run.source.onended = null
+      run.source.stop()
+      run.source.disconnect()
+    }
+    run.resolve({ ok: false, reason })
+    this.suspendIfIdle()
+  }
+
+  private async start(run: PlaybackRun, context: AudioContext, audioBase64: string) {
+    try {
+      const buffer = await context.decodeAudioData(base64ToArrayBuffer(audioBase64))
+      if (!this.unlocking) {
+        throw new Error(PLAYBACK_BLOCKED_MESSAGE)
+      }
+      await this.unlocking
+      // Stopped or replaced meanwhile: stop() has answered for it, and
+      // resuming for it would leave the context running.
+      if (this.run !== run) {
+        return
+      }
+      // Safari runs suspend() and resume() in the order they are called, so a
+      // stop() from here on still leaves the context suspended.
+      await context.resume()
+      if (this.run !== run) {
+        return
+      }
+
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      source.onended = () => {
+        if (this.run !== run) return
+        this.run = null
+        source.disconnect()
+        run.resolve({ ok: true })
+        this.suspendIfIdle()
+      }
+      run.source = source
+      source.start()
+    } catch (error) {
+      if (this.run !== run) return
+      this.run = null
+      run.reject(error)
+      this.suspendIfIdle()
+    }
+  }
+
+  private suspendIfIdle() {
+    if (this.unlocked && !this.run) {
+      void this.context?.suspend()
+    }
   }
 }

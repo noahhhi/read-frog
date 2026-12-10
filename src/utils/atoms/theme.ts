@@ -1,46 +1,9 @@
-import type { ThemeMode } from "@/types/config/theme"
-import { atom } from "jotai"
-import { DEFAULT_THEME_MODE, themeModeSchema } from "@/types/config/theme"
-import { THEME_STORAGE_KEY } from "../constants/config"
-import { logger } from "../logger"
-import { storageAdapter } from "./storage-adapter"
+import { THEME_SETTING } from "@/utils/config/moved-settings"
+import { createMovedSettingAtoms } from "./moved-setting"
 
-// Private base atom. Only export this for top-level hydration before ThemeProvider mounts.
-export const baseThemeModeAtom = atom<ThemeMode>(DEFAULT_THEME_MODE)
+const atoms = createMovedSettingAtoms(THEME_SETTING)
 
-// Public atom with read/write - write always goes through storageAdapter
-export const themeModeAtom = atom(
-  (get) => get(baseThemeModeAtom),
-  async (get, set, newValue: ThemeMode) => {
-    const prev = get(baseThemeModeAtom)
-    set(baseThemeModeAtom, newValue)
-    try {
-      await storageAdapter.set(THEME_STORAGE_KEY, newValue, themeModeSchema)
-    } catch (error) {
-      console.error("Failed to set themeMode to storage:", newValue, error)
-      set(baseThemeModeAtom, prev)
-    }
-  },
-)
+// Only export this for top-level hydration before ThemeProvider mounts.
+export const baseThemeModeAtom = atoms.base
 
-baseThemeModeAtom.onMount = (setAtom: (newValue: ThemeMode) => void) => {
-  void storageAdapter
-    .get<ThemeMode>(THEME_STORAGE_KEY, DEFAULT_THEME_MODE, themeModeSchema)
-    .then(setAtom)
-  const unwatch = storageAdapter.watch<ThemeMode>(THEME_STORAGE_KEY, setAtom)
-
-  const handleVisibilityChange = () => {
-    if (document.visibilityState === "visible") {
-      logger.info("baseThemeModeAtom onMount handleVisibilityChange when: ", new Date())
-      void storageAdapter
-        .get<ThemeMode>(THEME_STORAGE_KEY, DEFAULT_THEME_MODE, themeModeSchema)
-        .then(setAtom)
-    }
-  }
-  document.addEventListener("visibilitychange", handleVisibilityChange)
-
-  return () => {
-    unwatch()
-    document.removeEventListener("visibilitychange", handleVisibilityChange)
-  }
-}
+export const themeModeAtom = atoms.setting

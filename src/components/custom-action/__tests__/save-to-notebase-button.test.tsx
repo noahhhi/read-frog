@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { NotebaseGetSchemaOutput } from "@read-frog/api-contract"
+import type { NoteOriginInput } from "@read-frog/definitions"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type {
@@ -22,7 +23,9 @@ import { buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { mapNotebaseField } from "@/utils/notebase/mapping"
 import { orpcClient } from "@/utils/orpc/client"
 import { SaveToNotebaseButton } from "../save-to-notebase-button"
+import { saveToNotebaseDialogAtom } from "../save-to-notebase-dialog-atom"
 import { SaveToNotebaseDialogHost } from "../save-to-notebase-dialog-host"
+import { useSaveToNotebase } from "../use-save-to-notebase"
 
 const mockAuthState = vi.hoisted(() => ({
   session: {
@@ -86,10 +89,13 @@ vi.mock("@/utils/orpc/client", () => ({
           ...(options as object),
         }),
       },
+      list: {
+        key: () => ["notebase", "list"],
+      },
     },
     srs: {
-      recentNotebaseScheduleStatusStats: {
-        key: () => ["srs", "recentNotebaseScheduleStatusStats"],
+      scheduleStatusStats: {
+        key: () => ["srs", "scheduleStatusStats"],
       },
     },
   },
@@ -243,7 +249,12 @@ function renderButton(
   {
     failed = false,
     surface = "selection_toolbar",
-  }: { failed?: boolean; surface?: SurfaceByFeature["note_save"] } = {},
+    getNoteOrigin,
+  }: {
+    failed?: boolean
+    surface?: SurfaceByFeature["note_save"]
+    getNoteOrigin?: () => NoteOriginInput | null
+  } = {},
 ) {
   const store = createStore()
   store.set(configAtom, config)
@@ -264,12 +275,27 @@ function renderButton(
           isRunning={false}
           result={{ summary: "A short summary" }}
           surface={surface}
+          getNoteOrigin={getNoteOrigin}
         />
         <SaveToNotebaseDialogHost />
       </Provider>
     </QueryClientProvider>,
   )
-  return { ...rendered, store }
+  return { ...rendered, store, queryClient }
+}
+
+// What the selection popover's review-due count is added up from, cached
+// under the signed-in user: the notebases and their study queue counts.
+const NOTEBASE_LIST_QUERY_KEY = ["notebase", "list", "user-1"]
+const SCHEDULE_STATUS_STATS_QUERY_KEY = ["srs", "scheduleStatusStats", "user-1"]
+
+function seedReviewDueCount(queryClient: QueryClient) {
+  queryClient.setQueryData(NOTEBASE_LIST_QUERY_KEY, [])
+  queryClient.setQueryData(SCHEDULE_STATUS_STATS_QUERY_KEY, {})
+}
+
+function isInvalidated(queryClient: QueryClient, queryKey: unknown[]) {
+  return queryClient.getQueryState(queryKey)?.isInvalidated
 }
 
 function getStoredDictionaryConnection(store: ReturnType<typeof createStore>) {
@@ -312,13 +338,14 @@ describe("saveToNotebaseButton notebase availability", () => {
         srsModelVersion: "FSRS-6" as const,
         srsWeights: null,
         srsSleepingAt: null,
+        srsSleepSource: null,
         createdAt: new Date(0),
         updatedAt: new Date(0),
       },
     }
     vi.mocked(orpcClient.notebase.create).mockResolvedValue(createResult)
     vi.mocked(orpcClient.notebase.list).mockResolvedValue([
-      { id: "notebase-1", name: "Summarize Notes" },
+      { id: "notebase-1", name: "Summarize Notes", srsSleepingAt: null },
     ])
     vi.mocked(orpcClient.notebase.getSchema).mockResolvedValue(createSchema())
     notebaseRowCreateMock.mockResolvedValue({ txid: 1 })
@@ -330,7 +357,6 @@ describe("saveToNotebaseButton notebase availability", () => {
   it("renders when beta experience is disabled", () => {
     const config = cloneConfig(DEFAULT_CONFIG)
 
-    config.betaExperience.enabled = false
     renderButton(config, createAction())
 
     expect(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })).toBeEnabled()
@@ -338,7 +364,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("opens a create/connect dialog for an unconnected custom action", () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -354,7 +379,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("opens the created notebase after creating and saving", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -379,9 +403,24 @@ describe("saveToNotebaseButton notebase availability", () => {
     })
   })
 
+  it("refreshes the notebases and counts the review-due tab adds up after creating a notebase and saving", async () => {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    const { queryClient } = renderButton(config, createAction())
+    seedReviewDueCount(queryClient)
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+    fireEvent.click(
+      screen.getByRole("button", { name: i18n.t("action.saveToNotebaseCreateAndSaveShort") }),
+    )
+
+    await waitFor(() => {
+      expect(isInvalidated(queryClient, SCHEDULE_STATUS_STATS_QUERY_KEY)).toBe(true)
+    })
+    expect(isInvalidated(queryClient, NOTEBASE_LIST_QUERY_KEY)).toBe(true)
+  })
+
   it("shows an upgrade action when creating a Notebase exceeds the note limit", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(
       new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
     )
@@ -412,14 +451,16 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
     expect(sendMessage).toHaveBeenCalledWith("openPage", {
-      url: new URL("/pricing?entry=extension_notebase_limit", env.WXT_WEBSITE_URL).toString(),
+      url: new URL(
+        "/pricing?entry=extension_notebase_limit&feature=note_save",
+        env.WXT_WEBSITE_URL,
+      ).toString(),
       active: true,
     })
   })
 
   it("marks guide Dictionary Notebase complete after direct create-and-save with guide tracking", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(true)
     guideTrackingMocks.getActiveGuideDictionaryNotebaseTrackingForAction.mockResolvedValue({
       id: "tracking-1",
@@ -452,7 +493,6 @@ describe("saveToNotebaseButton notebase availability", () => {
   it("redirects logged-out users to home while the background save opens the notebase later", async () => {
     mockAuthState.session = null as unknown as typeof mockAuthState.session
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -484,7 +524,6 @@ describe("saveToNotebaseButton notebase availability", () => {
   it("keeps the connected save button enabled while logged out and opens the login-connected dialog", () => {
     mockAuthState.session = null as unknown as typeof mockAuthState.session
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createConnectedAction())
 
     const saveButton = screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })
@@ -511,7 +550,6 @@ describe("saveToNotebaseButton notebase availability", () => {
       },
     }
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.list).mockResolvedValueOnce([])
     renderButton(config, createConnectedAction())
 
@@ -536,7 +574,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("shows the saved notebase name in the success toast and opens its URL from the toast action", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createConnectedAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -567,9 +604,34 @@ describe("saveToNotebaseButton notebase availability", () => {
     })
   })
 
+  it("refreshes the notebases and counts the review-due tab adds up after a direct save, not after a failed one", async () => {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    notebaseRowCreateMock.mockRejectedValueOnce(new ORPCError("FORBIDDEN", { status: 403 }))
+    const { queryClient } = renderButton(config, createConnectedAction())
+    seedReviewDueCount(queryClient)
+    const saveButton = screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })
+
+    fireEvent.click(saveButton)
+    await waitFor(() => {
+      expect(toastManagerMock.add).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }))
+    })
+    expect(isInvalidated(queryClient, SCHEDULE_STATUS_STATS_QUERY_KEY)).toBe(false)
+    expect(isInvalidated(queryClient, NOTEBASE_LIST_QUERY_KEY)).toBe(false)
+
+    fireEvent.click(saveButton)
+    await waitFor(() => {
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "success" }),
+      )
+    })
+    expect(isInvalidated(queryClient, SCHEDULE_STATUS_STATS_QUERY_KEY)).toBe(true)
+    // The page's cached list may predate the connected notebase, and the count
+    // only covers listed notebases.
+    expect(isInvalidated(queryClient, NOTEBASE_LIST_QUERY_KEY)).toBe(true)
+  })
+
   it("marks guide Dictionary Notebase complete after direct connected row save with guide tracking", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(true)
     guideTrackingMocks.getActiveGuideDictionaryNotebaseTrackingForAction.mockResolvedValue({
       id: "tracking-1",
@@ -599,7 +661,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("sends the guide save context with the row and reports the save's steps", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(true)
     guideTrackingMocks.getActiveGuideDictionaryNotebaseTrackingForAction.mockResolvedValue({
       id: "tracking-1",
@@ -644,7 +705,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports a save from video subtitles under that surface", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createConnectedAction(), { surface: "video_subtitles" })
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -663,7 +723,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports a rejected direct save with its failure reason", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     notebaseRowCreateMock.mockRejectedValueOnce(
       new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
     )
@@ -688,7 +747,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports a save that failed before the row write", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.list).mockRejectedValueOnce(new TypeError("Failed to fetch"))
     renderButton(config, createConnectedAction())
 
@@ -711,7 +769,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports a create retried after a failure once, as the save that succeeded", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(new TypeError("Failed to fetch"))
     renderButton(config, createAction())
 
@@ -736,7 +793,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports the last create failure once the user leaves the dialog", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.create).mockRejectedValueOnce(
       new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
     )
@@ -764,7 +820,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("reports a create dialog a signed-in user leaves without trying as dismissed", () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -779,7 +834,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("does not mark guide complete for default Dictionary saves outside guide step 3", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(false)
     const action = createConnectedDictionaryAction()
     vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(createSchemaForAction(action))
@@ -798,7 +852,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("does not mark guide complete for non-Dictionary custom actions", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(false)
     renderButton(config, createConnectedAction())
 
@@ -815,7 +868,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("shows a Custom AI Actions toast action instead of disabling invalid mappings", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(createSchema("removed-column"))
     renderButton(config, createConnectedAction())
 
@@ -849,7 +901,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("keeps the part of a failed run that streamed before the error out of the Notebase", () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createConnectedAction(), { failed: true })
 
     expect(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })).toBeDisabled()
@@ -870,7 +921,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     async function saveAndGetWarning(action: SelectionToolbarCustomAction) {
       const config = cloneConfig(DEFAULT_CONFIG)
-      config.betaExperience.enabled = true
       vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(createSchemaForAction(action))
       const { store } = renderButton(config, action)
       fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -1003,7 +1053,6 @@ describe("saveToNotebaseButton notebase availability", () => {
       action.notebaseConnection!.mappings = []
       action.notebaseConnection!.skippedFieldIds = action.outputSchema.map((field) => field.id)
       const config = cloneConfig(DEFAULT_CONFIG)
-      config.betaExperience.enabled = true
       renderButton(config, action)
 
       fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -1039,7 +1088,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("blames the answer, not the connection, when the server rejects a cell", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     notebaseRowCreateMock.mockRejectedValueOnce(
       new ORPCError("CELL_VALIDATION_FAILED", { status: 422 }),
     )
@@ -1057,7 +1105,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("shows an access denied toast for generic Notebase permission errors", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = false
     notebaseRowCreateMock.mockRejectedValueOnce(new ORPCError("FORBIDDEN", { status: 403 }))
     renderButton(config, createConnectedAction())
 
@@ -1073,7 +1120,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
   it("shows an upgrade action when the backend rejects the save for quota", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = false
     notebaseRowCreateMock.mockRejectedValueOnce(
       new ORPCError("NOTE_LIMIT_EXCEEDED", { status: 403 }),
     )
@@ -1101,14 +1147,16 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
     expect(sendMessage).toHaveBeenCalledWith("openPage", {
-      url: new URL("/pricing?entry=extension_notebase_limit", env.WXT_WEBSITE_URL).toString(),
+      url: new URL(
+        "/pricing?entry=extension_notebase_limit&feature=note_save",
+        env.WXT_WEBSITE_URL,
+      ).toString(),
       active: true,
     })
   })
 
   it("closes the create/connect dialog when clicking outside", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
-    config.betaExperience.enabled = true
     renderButton(config, createAction())
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
@@ -1132,6 +1180,116 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     await waitFor(() => {
       expect(screen.queryByText(i18n.t("action.saveToNotebaseCreateTitle"))).not.toBeInTheDocument()
+    })
+  })
+
+  describe("note origin", () => {
+    const origin: NoteOriginInput = {
+      kind: "webpage",
+      url: "https://example.com/article",
+      title: "An article",
+    }
+
+    function SaveManyButton({ getNoteOrigin }: { getNoteOrigin: () => NoteOriginInput | null }) {
+      const { save } = useSaveToNotebase()
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            void save({
+              action: createConnectedAction(),
+              results: [{ summary: "First" }, { summary: "Second" }],
+              analyticsSource: "note_suggestion",
+              origin: getNoteOrigin(),
+            })
+          }
+        >
+          Save many
+        </button>
+      )
+    }
+
+    it("sends the origin with a direct save", async () => {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      const getNoteOrigin = vi.fn<() => NoteOriginInput | null>(() => origin)
+      renderButton(config, createConnectedAction(), { getNoteOrigin })
+
+      fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+      await waitFor(() => {
+        expect(notebaseRowCreateMock).toHaveBeenCalledWith(
+          {
+            notebaseId: "notebase-1",
+            data: { cells: { "column-summary": "A short summary" }, origin },
+          },
+          expect.anything(),
+        )
+      })
+      // Read once, when the click starts the save.
+      expect(getNoteOrigin).toHaveBeenCalledTimes(1)
+    })
+
+    it("sends no origin when the page has none", async () => {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      renderButton(config, createConnectedAction(), { getNoteOrigin: () => null })
+
+      fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+      await waitFor(() => expect(notebaseRowCreateMock).toHaveBeenCalledTimes(1))
+      expect(notebaseRowCreateMock.mock.calls[0]?.[0].data).not.toHaveProperty("origin")
+    })
+
+    it("puts the origin on every note of a batch save", async () => {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      notebaseRowCreateManyMock.mockResolvedValue({ txid: 1 })
+      const store = createStore()
+      store.set(configAtom, config)
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Provider store={store}>
+            <SaveManyButton getNoteOrigin={() => origin} />
+          </Provider>
+        </QueryClientProvider>,
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Save many" }))
+
+      await waitFor(() => {
+        expect(notebaseRowCreateManyMock).toHaveBeenCalledWith(
+          {
+            notebaseId: "notebase-1",
+            rows: [
+              { cells: { "column-summary": "First" }, origin },
+              { cells: { "column-summary": "Second" }, origin },
+            ],
+          },
+          expect.anything(),
+        )
+      })
+    })
+
+    it("keeps the origin in the pending save of a create-or-connect dialog", () => {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      const { store } = renderButton(config, createAction(), { getNoteOrigin: () => origin })
+
+      fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+      const dialog = store.get(saveToNotebaseDialogAtom)
+      expect(dialog.open && dialog.pendingNotebaseSave.origin).toEqual(origin)
+    })
+
+    it("keeps the origin in the pending save of a signed-out connected save", () => {
+      mockAuthState.session = null as unknown as typeof mockAuthState.session
+      const config = cloneConfig(DEFAULT_CONFIG)
+      const { store } = renderButton(config, createConnectedAction(), {
+        getNoteOrigin: () => origin,
+      })
+
+      fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+      const dialog = store.get(saveToNotebaseDialogAtom)
+      expect(dialog.open && dialog.pendingNotebaseSave.kind).toBe("save_to_connected_notebase")
+      expect(dialog.open && dialog.pendingNotebaseSave.origin).toEqual(origin)
     })
   })
 })

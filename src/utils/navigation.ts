@@ -1,3 +1,4 @@
+import type { FeatureId } from "./features"
 import type { APIProviderTypes } from "@/types/config/provider"
 import { browser } from "#imports"
 
@@ -143,6 +144,38 @@ export function buildAddCustomActionOptionsRoute(): `/${string}` {
   return `/custom-actions?${CUSTOM_ACTION_ADD_QUERY_PARAM}=1`
 }
 
+/** The options page that has a switch for every feature. */
+export const SIMPLE_MODE_PATH = "/advanced/simple-mode"
+
+/**
+ * The id of the simple mode page's list of switches, for `?section=` to open the page at the
+ * whole list. A row's own id lights that row up as the one a link pointed at.
+ */
+export const SIMPLE_MODE_SECTION_ID = "simple-mode"
+
+/** The id of a feature's row on the simple mode page, for `?section=` to scroll to. */
+export function getSimpleModeRowId(id: FeatureId): string {
+  return `simple-mode-${id.replaceAll(".", "-")}`
+}
+
+/** Route to a feature's switch on the simple mode page, for opening the options page at it. */
+export function buildSimpleModeRowRoute(id: FeatureId): `/${string}` {
+  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: getSimpleModeRowId(id) })
+  return `${SIMPLE_MODE_PATH}?${params.toString()}`
+}
+
+/**
+ * The id of the simple mode page's switch for the cards that introduce features on websites, in
+ * the page's Tips section.
+ */
+export const SITE_INTROS_SECTION_ID = "site-intros"
+
+/** Route to that switch: where a card's "Hide tips" takes someone to turn the cards off. */
+export function buildSiteIntrosSettingRoute(): `/${string}` {
+  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: SITE_INTROS_SECTION_ID })
+  return `${SIMPLE_MODE_PATH}?${params.toString()}`
+}
+
 function parseCustomActionEditorTab(value: string | null): CustomActionEditorTab | null {
   const tab = value?.trim()
   return CUSTOM_ACTION_EDITOR_TABS.find((item) => item === tab) ?? null
@@ -178,6 +211,19 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
   }
   const remaining = params.toString()
   return { actionId, tab, remainingSearch: remaining ? `?${remaining}` : "" }
+}
+
+/**
+ * Opens `url` in a new tab from one of the extension's pages, then closes the
+ * popup if that is where it was called. In Safari, `window.open` in the popup
+ * opens a new window instead of a tab, and WebKit closes the popup only when
+ * the popup closes itself; other browsers close it as the tab takes focus.
+ */
+export async function openInNewTab(url: string) {
+  await browser.tabs.create({ url })
+  // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
+  // popup belongs to, as it does in a tab.
+  if (browser.extension.getViews({ type: "popup" }).includes(window)) window.close()
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {

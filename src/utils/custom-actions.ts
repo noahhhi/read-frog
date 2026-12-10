@@ -4,6 +4,7 @@ import type {
   SelectionToolbarCustomAction,
 } from "@/types/config/selection-toolbar"
 import type { BuiltInActionId } from "@/utils/constants/custom-action"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import {
   createDefaultDictionaryAction,
   createDefaultImproveWritingAction,
@@ -83,26 +84,39 @@ export function findSelectionToolbarAction(
  * the built-in Dictionary once that one is turned off or deleted.
  */
 export function resolveWordLookupAction(config: Config): SelectionToolbarCustomAction {
-  const action = findSelectionToolbarAction(
-    config.selectionToolbar,
-    config.videoSubtitles.wordLookupActionId,
-  )
-  return action && action.enabled !== false
-    ? action
-    : getBuiltInDictionaryAction(config.selectionToolbar)
+  return resolveLookupAction(config.selectionToolbar, config.videoSubtitles.wordLookupActionId)
 }
 
+/** The action a click on a marked difficult word runs, picked and falling back the same way. */
+export function resolveDifficultWordLookupAction(config: Config): SelectionToolbarCustomAction {
+  return resolveLookupAction(config.selectionToolbar, config.difficultWords.lookupActionId)
+}
+
+function resolveLookupAction(
+  selectionToolbar: SelectionToolbarConfig,
+  actionId: string,
+): SelectionToolbarCustomAction {
+  const action = findSelectionToolbarAction(selectionToolbar, actionId)
+  return action && action.enabled !== false ? action : getBuiltInDictionaryAction(selectionToolbar)
+}
+
+/**
+ * The action the save suggestion runs, or null when the one picked no longer
+ * exists (deleted, or dropped on another device and synced) or cannot run
+ * (its parts disagree, see `isCustomActionConsistent`). Checked here, where it
+ * is used, rather than by the config schema: the suggestion then waits until
+ * the action is fixed or another is picked on the options page, which marks a
+ * gone action to be picked again and one that cannot run as needing a fix,
+ * and nothing else is affected.
+ */
 export function resolveNoteSuggestionAction(
   selectionToolbar: SelectionToolbarConfig,
-): SelectionToolbarCustomAction {
-  const actionId = selectionToolbar.noteSuggestion.actionId
-  const action = findSelectionToolbarAction(selectionToolbar, actionId)
-  if (!action) {
-    throw new Error(
-      `Note suggestion action "${actionId}" is missing from the validated configuration.`,
-    )
-  }
-  return action
+): SelectionToolbarCustomAction | null {
+  const action = findSelectionToolbarAction(
+    selectionToolbar,
+    selectionToolbar.noteSuggestion.actionId,
+  )
+  return action && isCustomActionConsistent(action) ? action : null
 }
 
 // A state without a key reads as the action's default key, and is written

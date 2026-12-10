@@ -1,28 +1,30 @@
-import floatingButtonDemoImage from "@/assets/demo/floating-button.png"
-import { GradientBackground } from "@/components/gradient-background"
+import { useAtomValue } from "jotai"
+import { configAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { PageLayout } from "../../components/page-layout"
 import { ClickActionSection } from "./click-action"
 import { DisplaySection } from "./display"
-import { EnableItem } from "./enable-item"
+import { FloatingButtonPreview } from "./floating-button-preview"
 
 export function FloatingButtonPage() {
+  const config = useAtomValue(configAtom)
+  // Without an enabled side panel, translating is the only thing a click can do.
+  const hasClickAction = isSidePanelEnabled(config)
+
   return (
     <PageLayout
       title={i18n.t("options.floatingButton.title")}
-      description={i18n.t("options.floatingButton.pageDescription")}
+      description={i18n.t(
+        hasClickAction
+          ? "options.floatingButton.pageDescription"
+          : "options.floatingButton.pageDescriptionWithoutClickAction",
+      )}
       innerClassName="flex flex-col gap-10"
     >
-      <GradientBackground>
-        <img
-          src={floatingButtonDemoImage}
-          alt={i18n.t("options.floatingButton.demoImageAlt")}
-          className="h-auto w-100"
-        />
-      </GradientBackground>
-      <EnableItem />
+      <FloatingButtonPreview />
       <DisplaySection />
-      <ClickActionSection />
+      {hasClickAction && <ClickActionSection />}
     </PageLayout>
   )
 }

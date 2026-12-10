@@ -1,4 +1,4 @@
-import type { SubtitlesProvidersAdapter } from "../../universal-adapter"
+import type { SubtitlesProvidersAdapter } from "../../adapter/subtitles-providers-adapter"
 import {
   NETFLIX_CONTROLS_GROUP_SELECTOR,
   NETFLIX_TRANSLATE_BUTTON_ZOOM,
@@ -24,18 +24,4 @@ export function removeNetflixTranslateButton(): void {
     removeReactShadowHost(mountedButton)
     mountedButton = null
   }
-}
-
-export function watchNetflixControls(onChanged: () => void): () => void {
-  let scheduled = false
-  const observer = new MutationObserver(() => {
-    if (scheduled) return
-    scheduled = true
-    requestAnimationFrame(() => {
-      scheduled = false
-      onChanged()
-    })
-  })
-  observer.observe(document.body, { childList: true, subtree: true })
-  return () => observer.disconnect()
 }

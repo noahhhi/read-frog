@@ -3,6 +3,7 @@ import process from "node:process"
 import ViteYaml from "@modyfi/vite-plugin-yaml"
 import { defineConfig } from "wxt"
 import { z } from "zod"
+import { escapeNoncharactersPlugin } from "./scripts/escape-noncharacters"
 import {
   createExtensionClientEnvSchema,
   isLocalPackagesEnabled,
@@ -58,10 +59,12 @@ export default defineConfig({
       "alarms",
       "cookies",
       "contextMenus",
-      ...(browser !== "safari" ? ["identity"] : ["nativeMessaging"]),
+      // Safari has none of identity, offscreen or sidePanel, and its build has no
+      // offscreen or side panel page, so its manifest doesn't ask for them.
+      ...(browser !== "safari" ? ["identity"] : []),
       "scripting",
       "webNavigation",
-      ...(["chrome", "edge"].includes(browser) ? ["offscreen", "sidePanel"] : []),
+      ...(browser !== "firefox" && browser !== "safari" ? ["offscreen", "sidePanel"] : []),
     ],
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame
@@ -80,18 +83,14 @@ export default defineConfig({
         ],
         matches: ["*://*/*", "file:///*"],
       },
-      // The shared content runtime the loader content script imports. Pages
-      // can request it too; the dynamic URL keeps it from a fixed address.
+      // The shared content runtime the loader content script imports, and its
+      // chunks. No `use_dynamic_url`: Chrome 130 and 131 block a content
+      // script's import() of a dynamic URL with the content script CSP
+      // (crbug.com/363027634, fixed in 132), so nothing would load there. The
+      // chunks couldn't use one anyway, since Chrome resolves a module's
+      // relative imports against the extension's static id.
       {
-        resources: [`${CONTENT_RUNTIME_NAME}.js`],
-        matches: ["*://*/*", "file:///*"],
-        use_dynamic_url: true,
-      },
-      // Its chunks can't have one: Chrome resolves a module's relative imports
-      // against the extension's static id, even when the module itself came
-      // from the dynamic URL. Their names change with their content.
-      {
-        resources: [`${CONTENT_RUNTIME_NAME}/*`],
+        resources: [`${CONTENT_RUNTIME_NAME}.js`, `${CONTENT_RUNTIME_NAME}/*`],
         matches: ["*://*/*", "file:///*"],
       },
     ],
@@ -160,6 +159,10 @@ export default defineConfig({
         return
       }
       if (entrypoint?.type !== "content-script") return
+
+      // Chrome loads a content script file only if it holds no Unicode
+      // noncharacter, which Temml's lexer has (see escape-noncharacters).
+      viteConfig.plugins = [...(viteConfig.plugins ?? []), escapeNoncharactersPlugin()]
 
       const output = viteConfig.build?.rollupOptions?.output
       if (!output) return

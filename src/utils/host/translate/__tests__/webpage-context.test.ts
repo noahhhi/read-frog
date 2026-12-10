@@ -2,19 +2,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { mockCreateMarkdownContent, mockDefuddleConstructor, mockParse, mockWarn } = vi.hoisted(
-  () => ({
-    mockCreateMarkdownContent: vi.fn<(...args: any[]) => any>(),
-    mockDefuddleConstructor: vi.fn<(...args: any[]) => any>(),
-    mockParse: vi.fn<(...args: any[]) => any>(),
-    mockWarn: vi.fn<(...args: any[]) => any>(),
-  }),
-)
-
-vi.mock("@/utils/logger", () => ({
-  logger: {
-    warn: mockWarn,
-  },
+const { mockCreateMarkdownContent, mockDefuddleConstructor, mockParse } = vi.hoisted(() => ({
+  mockCreateMarkdownContent: vi.fn<(...args: any[]) => any>(),
+  mockDefuddleConstructor: vi.fn<(...args: any[]) => any>(),
+  mockParse: vi.fn<(...args: any[]) => any>(),
 }))
 
 async function loadModule() {
@@ -40,7 +31,6 @@ describe("getOrCreateWebPageContext", () => {
     mockDefuddleConstructor.mockReset()
     mockCreateMarkdownContent.mockReset()
     mockParse.mockReset()
-    mockWarn.mockReset()
 
     mockParse.mockReturnValue({ content: "<h1>Readable page body</h1>" })
     mockCreateMarkdownContent.mockReturnValue("# Readable page body")
@@ -69,6 +59,39 @@ describe("getOrCreateWebPageContext", () => {
       webContent: first?.webContent,
     })
     expect(mockDefuddleConstructor).toHaveBeenCalledTimes(1)
+  })
+
+  it("builds the context once for callers that arrive while it is being built", async () => {
+    const { getOrCreateWebPageContext } = await loadModule()
+
+    // The first screen of a page starts all of its paragraphs at once.
+    const results = await Promise.all(Array.from({ length: 5 }, () => getOrCreateWebPageContext()))
+
+    expect(mockDefuddleConstructor).toHaveBeenCalledTimes(1)
+    for (const result of results) {
+      expect(result).toBe(results[0])
+    }
+
+    await getOrCreateWebPageContext()
+    expect(mockDefuddleConstructor).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not hand a build for the previous URL to a caller on the new one", async () => {
+    const { getOrCreateWebPageContext } = await loadModule()
+
+    const first = getOrCreateWebPageContext()
+    document.title = "Next Article Title"
+    window.history.replaceState({}, "", "/article-2")
+    const second = getOrCreateWebPageContext()
+
+    expect((await first)?.webTitle).toBe("Original Title")
+    expect((await second)?.webTitle).toBe("Next Article Title")
+    expect((await second)?.url).toBe(window.location.href)
+    expect(mockDefuddleConstructor).toHaveBeenCalledTimes(2)
+
+    // The newer build is the one kept.
+    expect(await getOrCreateWebPageContext()).toBe(await second)
+    expect(mockDefuddleConstructor).toHaveBeenCalledTimes(2)
   })
 
   it("extracts webpage content with Defuddle and converts it to markdown", async () => {
@@ -218,19 +241,176 @@ describe("getOrCreateWebPageContext", () => {
     expect(result?.webContent).toBe(longContent.slice(0, 2000))
   })
 
+  it("drops an emoji the content limit would split in half", async () => {
+    const { getOrCreateWebPageContext } = await loadModule()
+
+    const longContent = `${"x".repeat(1999)}😀${"y".repeat(100)}`
+    mockCreateMarkdownContent.mockReturnValueOnce(longContent)
+
+    const result = await getOrCreateWebPageContext()
+
+    expect(result?.webContent).toBe("x".repeat(1999))
+  })
+
   it("falls back to body text when Defuddle parsing fails", async () => {
     mockParse.mockImplementationOnce(() => {
       throw new Error("parse failed")
     })
     document.body.innerHTML = "<main>Fallback body text</main>"
     const { getOrCreateWebPageContext } = await loadModule()
+    // loadModule resets modules; capture the logger copy the fresh module uses.
+    const { captureLogs, loggedError, logRecord } = await import("@/utils/logging/testing")
+    const logs = captureLogs()
 
     const result = await getOrCreateWebPageContext()
 
     expect(result?.webContent).toBe("Fallback body text")
-    expect(mockWarn).toHaveBeenCalledWith(
-      "Defuddle parsing failed, falling back to body text:",
-      expect.any(Error),
+    expect(logs).toContainEqual(
+      logRecord("warn", "Defuddle parsing failed, falling back to body text", {
+        error: loggedError("parse failed"),
+      }),
+    )
+  })
+})
+
+describe("extractPageMarkdown without page translation", () => {
+  const WRAPPER = `<span class="notranslate read-frog-translated-content-wrapper">`
+
+  /** The document Defuddle was given to parse. */
+  const parsedDocument = () => mockDefuddleConstructor.mock.lastCall?.[0] as Document
+
+  beforeEach(() => {
+    mockDefuddleConstructor.mockReset()
+    mockCreateMarkdownContent.mockReset()
+    mockParse.mockReset()
+
+    mockParse.mockReturnValue({ content: "<p>Readable page body</p>" })
+    mockCreateMarkdownContent.mockReturnValue("Readable page body")
+
+    document.head.innerHTML = ""
+    document.title = "Original Title"
+    document.body.innerHTML = "<main><p>Page body</p></main>"
+    window.history.replaceState({}, "", "/article")
+    delete window.__READ_FROG_TRANSLATED_DOCUMENT_TITLE__
+    delete window.__READ_FROG_RESTORE_SOURCE_IN_COPY__
+  })
+
+  it("parses a page that page translation has left nothing on as it stands", async () => {
+    const restore = vi.fn<(live: Node, copy: Node) => void>()
+    window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = restore
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(mockDefuddleConstructor).toHaveBeenCalledWith(document, {
+      url: window.location.href,
+      useAsync: false,
+    })
+    expect(restore).not.toHaveBeenCalled()
+  })
+
+  it("takes every translation wrapper out of what is parsed, and none off the page", async () => {
+    document.body.innerHTML = `<main><p>Page body${WRAPPER}<br><span>页面正文</span></span></p><p>Next${WRAPPER}<span class="read-frog-spinner"></span></span></p></main>`
+    const shown = document.body.innerHTML
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(parsedDocument().body.innerHTML).toBe("<main><p>Page body</p><p>Next</p></main>")
+    expect(document.body.innerHTML).toBe(shown)
+  })
+
+  it("leaves the translations in for a caller that reads the page as it stands", async () => {
+    document.body.innerHTML = `<main><p>Page body${WRAPPER}页面正文</span></p></main>`
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100)
+
+    expect(parsedDocument().body.innerHTML).toBe(document.body.innerHTML)
+  })
+
+  it("has the content runtime put the page's own text back in a copy that no window holds", async () => {
+    document.body.innerHTML = `<main><p data-read-frog-translation-only="">页面正文</p>${WRAPPER}译文</span></main>`
+    let given: { live: Node; pairsOff: boolean; view: Window | null | undefined } | undefined
+    window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = (live, copy) => {
+      given = {
+        live,
+        // Node for node the page still, wrappers and all: the two are walked together.
+        pairsOff: copy !== live && copy.isEqualNode(live),
+        view: copy.ownerDocument?.defaultView,
+      }
+      ;(copy as Element).querySelector("p")!.textContent = "Page body"
+    }
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(given).toEqual({ live: document.documentElement, pairsOff: true, view: null })
+    expect(parsedDocument().body.innerHTML).toBe(
+      `<main><p data-read-frog-translation-only="">Page body</p></main>`,
+    )
+    expect(document.querySelector("p")!.textContent).toBe("页面正文")
+  })
+
+  it("still takes the wrappers out when the content runtime fails to put the text back", async () => {
+    document.body.innerHTML = `<main><p>Page body${WRAPPER}页面正文</span></p></main>`
+    window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = () => {
+      throw new Error("restore failed")
+    }
+    const { extractPageMarkdown } = await loadModule()
+    const { captureLogs, loggedError, logRecord } = await import("@/utils/logging/testing")
+    const logs = captureLogs()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(parsedDocument().body.innerHTML).toBe("<main><p>Page body</p></main>")
+    expect(logs).toContainEqual(
+      logRecord("warn", "Failed to put the page's own text back in its copy", {
+        error: loggedError("restore failed"),
+      }),
+    )
+  })
+
+  // After an extension update a script injected into the tab runs in a new world, which on
+  // Chrome has no restore set, on a page the runtime that is gone has left its translations on.
+  it("reads a translation in place of the text it displaced when nothing puts that back", async () => {
+    const only = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="translationOnly">`
+    const bilingual = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="bilingual">`
+    document.body.innerHTML =
+      `<main><p>Page body${bilingual}页面正文</span></p><p>${only}只剩译文的一段</span></p>` +
+      `<p>Still waiting${only}<span class="read-frog-spinner"></span></span></p>` +
+      `<p>Failed${only}<span class="read-frog-translation-error-container"></span></span></p></main>`
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(parsedDocument().body.innerHTML).toBe(
+      `<main><p>Page body</p><p>${only}只剩译文的一段</span></p><p>Still waiting</p><p>Failed</p></main>`,
+    )
+  })
+
+  it("gives the page's own title while the tab shows its translation", async () => {
+    const { extractPageMarkdown } = await loadModule()
+    const { setAppliedDocumentTitleTranslation } = await import("@/utils/content/document-title")
+    setAppliedDocumentTitleTranslation("Original Title", "译文标题")
+    document.title = "译文标题"
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+    expect(parsedDocument().title).toBe("Original Title")
+
+    await extractPageMarkdown(100)
+    expect(parsedDocument().title).toBe("译文标题")
+  })
+
+  it("falls back to the body text without the translations when Defuddle parsing fails", async () => {
+    mockParse.mockImplementationOnce(() => {
+      throw new Error("parse failed")
+    })
+    document.body.innerHTML = `<main>Fallback body text${WRAPPER}备用正文</span></main>`
+    const { extractPageMarkdown } = await loadModule()
+
+    expect(await extractPageMarkdown(100, { withoutPageTranslation: true })).toBe(
+      "Fallback body text",
     )
   })
 })

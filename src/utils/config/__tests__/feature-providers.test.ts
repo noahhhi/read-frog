@@ -1,8 +1,20 @@
 import type { ProviderConfig } from "@/types/config/provider"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
+import {
+  buildFeatureProviderPatch,
+  getAvailableFeatureKeys,
+  getShownFeatureKeys,
+} from "@/utils/constants/feature-providers"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import {
+  DEPRECATED_STATUS_FIELDS,
+  LUNA_PROVIDER_ID,
+  SOL_PROVIDER_ID,
+  testHostedAiModels,
+} from "@/utils/hosted-ai/__tests__/test-models"
+import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { isSystemProviderSelectorItem } from "@/utils/providers/provider-display"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
@@ -13,6 +25,7 @@ import {
   computeProviderFallbacksAfterDeletion,
   computeSelectionToolbarCustomActionFallbacksAfterDeletion,
   findFeatureMissingProvider,
+  getActionsMovedByProviderDeletion,
   resolveLanguageDetectionConfigForModeChange,
 } from "../helpers"
 
@@ -26,8 +39,10 @@ function getProviderById(id: string): ProviderConfig {
 function statusWithAllTiers(tier: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal: tier, advance: tier }
   return {
-    credits: [],
-    features: {
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
+    models: testHostedAiModels(),
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -55,13 +70,13 @@ describe("feature providers", () => {
 
     it("builds patch for the note suggestion feature", () => {
       const patch = buildFeatureProviderPatch({
-        noteSuggestion: "read-frog-free-ai",
+        noteSuggestion: LUNA_PROVIDER_ID,
       })
 
       expect(patch).toEqual({
         selectionToolbar: {
           noteSuggestion: {
-            providerId: "read-frog-free-ai",
+            providerId: LUNA_PROVIDER_ID,
           },
         },
       })
@@ -88,22 +103,62 @@ describe("feature providers", () => {
     })
   })
 
+  describe("the features a provider can be assigned to", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    const sidePanelOn = {
+      ...DEFAULT_CONFIG,
+      betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel: true },
+    }
+
+    it("has Chat only while the side panel is switched on", () => {
+      expect(getAvailableFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
+      expect(getShownFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
+      expect(getAvailableFeatureKeys(sidePanelOn)).toContain("chat")
+      expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
+    })
+
+    it("has no Chat in a browser without a side panel, whatever the switch says", () => {
+      vi.stubEnv("BROWSER", "safari")
+      expect(getAvailableFeatureKeys(sidePanelOn)).not.toContain("chat")
+    })
+
+    it("keeps a feature that is switched off, which only the shown list drops", () => {
+      const subtitlesOff = {
+        ...sidePanelOn,
+        videoSubtitles: { ...sidePanelOn.videoSubtitles, enabled: false },
+      }
+      expect(getAvailableFeatureKeys(subtitlesOff)).toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).not.toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).toContain("chat")
+    })
+
+    it("writes Chat's provider where the message box's model menu reads it", () => {
+      expect(buildFeatureProviderPatch({ chat: LUNA_PROVIDER_ID })).toEqual({
+        chat: { providerId: LUNA_PROVIDER_ID },
+      })
+    })
+  })
+
   describe("getSelectableProvidersForCapability", () => {
     it("marks registry-backed system providers for selector grouping", () => {
-      const providers = getSelectableProvidersForCapability("customAction", [])
+      const providers = getSelectableProvidersForCapability(
+        "customAction",
+        [],
+        sanitizeHostedAiModels(testHostedAiModels()),
+      )
 
-      expect(providers).toEqual([
+      expect(providers).toHaveLength(5)
+      expect(providers).toContainEqual(
         expect.objectContaining({
           kind: "system",
-          id: "read-frog-free-ai",
+          id: LUNA_PROVIDER_ID,
+          name: "GPT-6 Luna",
           logo: expect.any(Function),
         }),
-        expect.objectContaining({
-          kind: "system",
-          id: "read-frog-advance-ai",
-          logo: expect.any(Function),
-        }),
-      ])
+      )
 
       const builtInAiProvider = providers[0]
       expect(builtInAiProvider && isSystemProviderSelectorItem(builtInAiProvider)).toBe(true)
@@ -199,7 +254,7 @@ describe("feature providers", () => {
         remainingProviders,
       )
 
-      expect(fallbacks.pageTranslation).toBe("read-frog-free-ai")
+      expect(fallbacks.pageTranslation).toBe(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
     })
 
     it("skips disabled local providers before using the system Normal tier", () => {
@@ -224,7 +279,7 @@ describe("feature providers", () => {
         remainingProviders,
       )
 
-      expect(fallbacks.pageTranslation).toBe("read-frog-free-ai")
+      expect(fallbacks.pageTranslation).toBe(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
     })
 
     it("falls back to the system Normal tier for selection toolbar translation when no local provider is available", () => {
@@ -241,7 +296,7 @@ describe("feature providers", () => {
 
       const fallbacks = computeProviderFallbacksAfterDeletion("deleted-provider", config, [])
 
-      expect(fallbacks).toEqual({ selectionTranslation: "read-frog-free-ai" })
+      expect(fallbacks).toEqual({ selectionTranslation: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
     })
 
     it("falls back to the system Normal tier for note suggestion when no local llm provider remains", () => {
@@ -260,7 +315,26 @@ describe("feature providers", () => {
         getProviderById("google-translate-default"),
       ])
 
-      expect(fallbacks).toEqual({ noteSuggestion: "read-frog-free-ai" })
+      expect(fallbacks).toEqual({ noteSuggestion: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+    })
+
+    it("moves Chat off a deleted provider, to another of the user's LLM providers first", () => {
+      const config = { ...DEFAULT_CONFIG, chat: { providerId: "deleted-provider" } }
+
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+          getProviderById("openai-default"),
+        ]),
+      ).toEqual({ chat: "openai-default" })
+      // A translator cannot chat: with no LLM provider left, Chat goes back to
+      // Built-in AI, on the model Chat starts with, which is not the other features'.
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+        ]),
+      ).toEqual({ chat: LUNA_PROVIDER_ID })
+      expect(DEFAULT_CONFIG.chat.providerId).toBe(LUNA_PROVIDER_ID)
     })
   })
 
@@ -319,7 +393,6 @@ describe("feature providers", () => {
         available: false,
         unavailableReason: "ultra_required",
         upgradeTo: "ultra",
-        requiresUltra: true,
         modelRevision: "r1",
       }
       const walledOff = statusWithAllTiers(walledOffTier)
@@ -383,10 +456,9 @@ describe("feature providers", () => {
           available: true,
           unavailableReason: null,
           upgradeTo: null,
-          requiresUltra: false,
           modelRevision: "r1",
         })
-        languageDetectionWalledOff.features.languageDetection = {
+        languageDetectionWalledOff.featureStatus.languageDetection = {
           normal: walledOffTier,
           advance: walledOffTier,
         }
@@ -407,7 +479,6 @@ describe("feature providers", () => {
           available: false,
           unavailableReason: "quota_exhausted",
           upgradeTo: null,
-          requiresUltra: false,
           modelRevision: "r1",
         })
 
@@ -520,6 +591,51 @@ describe("feature providers", () => {
       ])
     })
 
+    // A newer build changed it: this build does not change it (`locked.ts`). It asks for a
+    // new provider where it runs, as on a device the delete reaches by sync.
+    it("leaves an action that needs an update on the deleted provider", () => {
+      const action = (id: string) => ({
+        id,
+        name: id,
+        enabled: true,
+        icon: "tabler:sparkles",
+        providerId: "deleted-provider",
+        systemPrompt: "",
+        prompt: "{{selection}}",
+        outputSchema: [],
+      })
+      const config = {
+        ...DEFAULT_CONFIG,
+        selectionToolbar: {
+          ...DEFAULT_CONFIG.selectionToolbar,
+          customActions: [action("open"), action("locked")],
+        },
+      }
+      const locked = new Set(["ai_action/locked"])
+
+      const result = computeSelectionToolbarCustomActionFallbacksAfterDeletion(
+        "deleted-provider",
+        config,
+        [getProviderById("jalapenocloud-default")],
+        undefined,
+        locked,
+      )
+
+      expect(result?.customActions).toEqual([
+        expect.objectContaining({ id: "open", providerId: "jalapenocloud-default" }),
+        expect.objectContaining({ id: "locked", providerId: "deleted-provider" }),
+      ])
+      expect(
+        getActionsMovedByProviderDeletion("deleted-provider", config, locked).map(({ id }) => id),
+      ).toEqual(["open"])
+      // With only it on the provider, nothing moves, and nothing stops the delete.
+      const onlyLocked = {
+        ...config,
+        selectionToolbar: { ...config.selectionToolbar, customActions: [action("locked")] },
+      }
+      expect(getActionsMovedByProviderDeletion("deleted-provider", onlyLocked, locked)).toEqual([])
+    })
+
     it("falls back to built-in AI when no enabled llm provider is available", () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -563,7 +679,7 @@ describe("feature providers", () => {
       expect(result?.customActions).toEqual([
         expect.objectContaining({
           id: "action-a",
-          providerId: "read-frog-free-ai",
+          providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
         }),
       ])
     })
@@ -618,7 +734,61 @@ describe("feature providers", () => {
       // Switching to llm mode used to be impossible without a BYOK LLM. Built-in
       // AI is always capability-compatible, so the mode is now always reachable
       // and seeds itself with the hosted provider.
-      expect(result).toEqual({ mode: "llm", providerId: "read-frog-free-ai" })
+      expect(result).toEqual({ mode: "llm", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+    })
+
+    describe("with a Built-in AI model stored", () => {
+      const allowedTier: HostedAiTierStatus = {
+        accessAllowed: true,
+        available: true,
+        unavailableReason: null,
+        upgradeTo: null,
+        modelRevision: "r1",
+      }
+      const walledOffTier: HostedAiTierStatus = {
+        accessAllowed: true,
+        available: false,
+        unavailableReason: "ultra_required",
+        upgradeTo: "ultra",
+        modelRevision: "r1",
+      }
+
+      it("keeps the model while status is loading or could not be fetched", () => {
+        // With no status the usable ids name the default model alone.
+        const result = resolveLanguageDetectionConfigForModeChange(
+          { mode: "basic", providerId: SOL_PROVIDER_ID },
+          "llm",
+          DEFAULT_CONFIG.providersConfig,
+          undefined,
+        )
+
+        expect(result).toEqual({ mode: "llm", providerId: SOL_PROVIDER_ID })
+      })
+
+      it("keeps a model the status list does not name", () => {
+        const result = resolveLanguageDetectionConfigForModeChange(
+          { mode: "basic", providerId: "read-frog-ai:retired-model" },
+          "llm",
+          DEFAULT_CONFIG.providersConfig,
+          statusWithAllTiers(allowedTier),
+        )
+
+        expect(result).toEqual({ mode: "llm", providerId: "read-frog-ai:retired-model" })
+      })
+
+      it("replaces a model whose tier the account cannot run", () => {
+        const status = statusWithAllTiers(allowedTier)
+        status.featureStatus.languageDetection = { normal: allowedTier, advance: walledOffTier }
+
+        const result = resolveLanguageDetectionConfigForModeChange(
+          { mode: "basic", providerId: SOL_PROVIDER_ID },
+          "llm",
+          DEFAULT_CONFIG.providersConfig,
+          status,
+        )
+
+        expect(result).toEqual({ mode: "llm", providerId: "openai-default" })
+      })
     })
   })
 

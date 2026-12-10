@@ -47,6 +47,7 @@ describe("Google Drive authentication", () => {
 
   it("loads without identity and uses the existing Google client and callback on Safari", async () => {
     const auth = await import("../auth")
+    expect(auth.isGoogleDriveSyncSupported()).toBe(true)
     expect(state.safariFlow).not.toHaveBeenCalled()
     await expect(auth.authenticateGoogleDriveAndSaveTokenToStorage()).resolves.toBe("test-access")
     const url = new URL(state.safariFlow.mock.calls[0]![0])

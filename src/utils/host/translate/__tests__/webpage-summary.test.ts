@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import { describe, expect, it, vi } from "vitest"
 
@@ -15,15 +13,17 @@ const localRef: PromptableProviderRef = {
     provider: "openai",
     enabled: true,
     apiKey: "sk-test",
-    model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+    model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
   } as never,
 }
 
 const hostedRef: PromptableProviderRef = {
   kind: "system",
-  providerId: "read-frog-advance-ai",
+  providerId: "read-frog-ai:gpt-6.2-sol",
+  model: "gpt-6.2-sol",
   modelTier: "advance",
   modelRevision: "advance-r1",
+  reasoning: null,
 }
 
 const webPageContext = {

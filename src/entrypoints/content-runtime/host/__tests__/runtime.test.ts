@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-import type { ContentScriptContext } from "#imports"
 import { act } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { bootstrapHostContent } from "../runtime"
 
 const {
@@ -48,14 +48,6 @@ vi.mock("@/utils/host/translate/ui/style-injector", () => ({
   ensurePresetStyles: mockEnsurePresetStyles,
 }))
 
-vi.mock("@/utils/logger", () => ({
-  logger: {
-    error: vi.fn<(...args: any[]) => any>(),
-    info: vi.fn<(...args: any[]) => any>(),
-    warn: vi.fn<(...args: any[]) => any>(),
-  },
-}))
-
 vi.mock("@/utils/message", () => ({
   onMessage: mockOnMessage,
   sendMessage: mockSendMessage,
@@ -67,6 +59,11 @@ vi.mock("@/utils/site-control", () => ({
 
 vi.mock("../listen", () => ({
   setupUrlChangeListener: mockSetupUrlChangeListener,
+}))
+
+// Watches storage of its own; its tests are in bind-side-panel-selection.test.ts.
+vi.mock("../bind-side-panel-selection", () => ({
+  bindSidePanelSelectionForwarding: async () => () => {},
 }))
 
 vi.mock("../translation-control/bind-translation-shortcut", () => ({
@@ -111,8 +108,11 @@ function createContentScriptContext() {
     ctx: {
       onInvalidated: (callback: () => void) => {
         invalidationCallbacks.push(callback)
+        return () => {
+          invalidationCallbacks.splice(invalidationCallbacks.indexOf(callback), 1)
+        }
       },
-    } as ContentScriptContext,
+    },
     invalidate: () => {
       for (const callback of invalidationCallbacks) {
         callback()
@@ -208,6 +208,57 @@ describe("bootstrapHostContent URL changes", () => {
 
       invalidate()
       expect(unwatch).toHaveBeenCalledOnce()
+    } finally {
+      watch.mockRestore()
+    }
+  })
+
+  it("takes the translations off the page when simple mode switches page translation off", async () => {
+    const watch = vi.spyOn(storage, "watch").mockReturnValue(vi.fn<() => void>())
+    const { ctx, invalidate } = createContentScriptContext()
+    try {
+      await bootstrapHostContent(ctx, null)
+      const manager = managerInstances[0]!
+      const onConfigChange = watch.mock.calls.find(
+        ([key]) => key === `local:${CONFIG_STORAGE_KEY}`,
+      )?.[1]
+
+      const switchedOff = structuredClone(DEFAULT_CONFIG)
+      switchedOff.pageTranslation.enabled = false
+      manager.isActive = true
+      onConfigChange!(DEFAULT_CONFIG, switchedOff)
+      expect(manager.stop).not.toHaveBeenCalled()
+
+      onConfigChange!(switchedOff, DEFAULT_CONFIG)
+      // Not a refusal of this site: auto-translation comes back with the switch.
+      expect(manager.stop).toHaveBeenCalledExactlyOnceWith()
+      expect(manager.isActive).toBe(false)
+
+      invalidate()
+    } finally {
+      watch.mockRestore()
+    }
+  })
+
+  it("cancels a start still awaiting its checks when simple mode switches page translation off", async () => {
+    const watch = vi.spyOn(storage, "watch").mockReturnValue(vi.fn<() => void>())
+    const { ctx, invalidate } = createContentScriptContext()
+    try {
+      await bootstrapHostContent(ctx, null)
+      const manager = managerInstances[0]!
+      const onConfigChange = watch.mock.calls.find(
+        ([key]) => key === `local:${CONFIG_STORAGE_KEY}`,
+      )?.[1]
+
+      // Not active yet: the manager activates only once the start's checks pass, and its
+      // stop() cancels a start still waiting on them.
+      const switchedOff = structuredClone(DEFAULT_CONFIG)
+      switchedOff.pageTranslation.enabled = false
+      onConfigChange!(switchedOff, DEFAULT_CONFIG)
+
+      expect(manager.stop).toHaveBeenCalledExactlyOnceWith()
+
+      invalidate()
     } finally {
       watch.mockRestore()
     }
@@ -314,5 +365,16 @@ describe("bootstrapHostContent URL changes", () => {
 
     act(() => toastManager.close())
     invalidate()
+  })
+
+  it("leaves the restore of the page's own text for scripts that read the page, past invalidation too", async () => {
+    delete window.__READ_FROG_RESTORE_SOURCE_IN_COPY__
+    const { ctx, invalidate } = createContentScriptContext()
+
+    await bootstrapHostContent(ctx, null)
+    expect(window.__READ_FROG_RESTORE_SOURCE_IN_COPY__).toBe(restoreSourceInCopy)
+
+    invalidate()
+    expect(window.__READ_FROG_RESTORE_SOURCE_IN_COPY__).toBe(restoreSourceInCopy)
   })
 })

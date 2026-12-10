@@ -1,9 +1,8 @@
-"""Configure converter-generated Safari identifiers and native account transport."""
+"""Configure converter-generated Safari identifiers."""
 import pathlib
 import json
 import re
 import sys
-import shutil
 
 project, bundle_id = pathlib.Path(sys.argv[1]), sys.argv[2]
 if not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", bundle_id):
@@ -42,8 +41,3 @@ else:
 if count != expected:
     raise SystemExit(f"Unexpected converter target layout: {count} bundle identifiers")
 settings.write_text(text)
-
-# Replace the converter echo handler (which logs payloads) with the narrowly
-# scoped account transport. Credentials must never enter unified logging.
-handler = next(project.glob("* Extension/SafariWebExtensionHandler.swift"))
-shutil.copyfile(pathlib.Path(__file__).resolve().parent.parent / "native/safari/SafariWebExtensionHandler.swift", handler)

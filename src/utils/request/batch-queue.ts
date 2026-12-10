@@ -1,12 +1,16 @@
 import { batchQueueConfigSchema } from "@/types/config/translate"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { TranslationCancelledError } from "./cancellation"
+import { isOutputLengthLimitError } from "./retry-policy"
 
+/**
+ * The service split a batch into a different number of translations than it was
+ * sent. The message holds the counts only: the error goes to the local log, and
+ * the translations are the user's page.
+ */
 export class BatchCountMismatchError extends Error {
-  constructor(expected: number, got: number, results: unknown[]) {
-    super(
-      `Batch result count mismatch: expected ${expected}, got ${got}.\nResults: ["${results.join('",\n"')}"]`,
-    )
+  constructor(expected: number, got: number) {
+    super(`Batch result count mismatch: expected ${expected}, got ${got}`)
     this.name = "BatchCountMismatchError"
   }
 }
@@ -366,7 +370,7 @@ export class BatchQueue<T, R> {
       }
 
       if (results.length !== tasks.length) {
-        throw new BatchCountMismatchError(tasks.length, results.length, results)
+        throw new BatchCountMismatchError(tasks.length, results.length)
       }
 
       tasks.forEach((task, index) => task.resolve(results[index]!))
@@ -387,10 +391,14 @@ export class BatchQueue<T, R> {
         return this.executeBatchWithRetry(tasks, batchKey, meta, retryCount + 1)
       }
 
+      // A batch the model ran out of output room on would be cut short again if
+      // sent whole, so it skips the retries and goes one member per request. A
+      // lone member has nothing to split into and fails as it is.
+      const outputTooLongForBatch = tasks.length > 1 && isOutputLengthLimitError(err)
       if (
         this.enableFallbackToIndividual &&
         this.executeIndividual &&
-        err instanceof BatchCountMismatchError
+        (err instanceof BatchCountMismatchError || outputTooLongForBatch)
       ) {
         // Same gate before the per-item fallback: the failed attempt's provider
         // call may have straddled the cancel.

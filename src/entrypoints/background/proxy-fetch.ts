@@ -1,30 +1,24 @@
+import type { Browser } from "#imports"
 import type { ProxyResponse } from "@/types/proxy-fetch"
 import { AUTH_COOKIE_PATTERNS } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
-import { isAccountApiURL, safariApiFetch } from "@/utils/auth/safari-api-fetch"
+import { fetchWithSessionToken, onSessionCookiesChange } from "@/utils/auth/safari-session"
+import { bytesToBase64 } from "@/utils/base64"
 import { AUTH_CACHE_GROUP_KEY, DEFAULT_PROXY_CACHE_TTL_MS } from "@/utils/constants/proxy-fetch"
-import { logger } from "@/utils/logger"
+import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { SessionCacheGroupRegistry } from "../../utils/session-cache/session-cache-group-registry"
+import { noteConfigSyncSessionChange } from "./config-sync"
+import { clearDifficultWordsAccessCache, noteDifficultWordsAccount } from "./difficult-words"
 import { clearHostedAiStatusCache } from "./hosted-ai-status"
+import { clearTTSPlanCache } from "./tts-synthesize"
+
+const log = createLogger("background/proxy-fetch")
 
 // Last-seen auth cookie values, kept in session storage so the comparison
 // survives service-worker restarts (cleared with the browser session)
 const AUTH_COOKIE_LAST_SEEN_KEY = "session:proxyFetchAuthCookieLastSeen"
-
-function encodeArrayBufferToBase64(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer)
-  let binary = ""
-  const chunkSize = 0x8000
-
-  for (let index = 0; index < bytes.length; index += chunkSize) {
-    const chunk = bytes.subarray(index, index + chunkSize)
-    binary += String.fromCharCode(...chunk)
-  }
-
-  return btoa(binary)
-}
 
 export function proxyFetch() {
   // Simplified: No need for in-memory Map, CacheRegistry handles everything
@@ -34,7 +28,7 @@ export function proxyFetch() {
 
   // Global cache invalidation function
   async function invalidateAllCache() {
-    logger.info("[ProxyFetch] Invalidating all cache")
+    log.debug("Invalidating all cache")
     await SessionCacheGroupRegistry.clearAllCacheGroup()
   }
 
@@ -45,12 +39,21 @@ export function proxyFetch() {
     // carries no identity to check itself against, so it rides this hook rather
     // than keying on a user id — reading one in the background costs a
     // get-session round trip, the very traffic this listener exists to avoid.
-    await Promise.all([sessionCache.clear(), clearHostedAiStatusCache()])
+    clearTTSPlanCache()
+    await Promise.all([
+      sessionCache.clear(),
+      clearHostedAiStatusCache(),
+      clearDifficultWordsAccessCache(),
+    ])
   }
 
   // Listen for cookie changes to invalidate auth-related cache
   if (browser.cookies?.onChanged) {
-    browser.cookies.onChanged.addListener(async (changeInfo) => {
+    browser.cookies.onChanged.addListener(async (changeInfo?: Browser.cookies.CookieChangeInfo) => {
+      // Safari calls this with no argument (webkit.org/b/267514), so there's no
+      // telling which cookie changed. It watches its own way, below.
+      if (!changeInfo) return
+
       const { cookie, removed, cause } = changeInfo
       // Check if it's an auth-related cookie for monitored domains
       if (
@@ -91,18 +94,35 @@ export function proxyFetch() {
         await storage.setItem(AUTH_COOKIE_LAST_SEEN_KEY, lastSeen)
       } catch (error) {
         // Can't tell whether the token changed — invalidate to stay correct
-        logger.warn("[ProxyFetch] Could not read last-seen auth cookie state:", error)
+        log.warn("Could not read last-seen auth cookie state", { error })
       }
 
-      logger.info("[ProxyFetch] Auth cookie changed, invalidating auth cache:", {
-        cookieName: cookie.name,
+      // `name`, not `cookieName`: a key with "cookie" in it is redacted, and these
+      // names are fixed and public (the value is never logged).
+      log.info("Auth cookie changed, invalidating auth cache", {
+        name: cookie.name,
         domain: cookie.domain,
         removed,
         cause,
       })
       invalidateAuthCache().catch((error) =>
-        logger.error("[ProxyFetch] Failed to invalidate auth cache:", error),
+        log.error("Failed to invalidate auth cache", { error }),
       )
+      // Only here, not on a granted permission below: the account is the same then.
+      void noteDifficultWordsAccount()
+      noteConfigSyncSessionChange()
+    })
+  }
+
+  // Safari reads the session cookies again whenever any cookie changes, and
+  // does what the listener above does when they are not the ones it last saw.
+  if (import.meta.env.BROWSER === "safari") {
+    onSessionCookiesChange(() => {
+      invalidateAuthCache().catch((error) =>
+        log.error("Failed to invalidate auth cache", { error }),
+      )
+      void noteDifficultWordsAccount()
+      noteConfigSyncSessionChange()
     })
   }
 
@@ -116,11 +136,11 @@ export function proxyFetch() {
     browser.permissions.onAdded.addListener((permissions) => {
       if (!permissions.origins?.length) return
 
-      logger.info("[ProxyFetch] Host permission granted, invalidating auth cache:", {
+      log.info("Host permission granted, invalidating auth cache", {
         origins: permissions.origins,
       })
       invalidateAuthCache().catch((error) =>
-        logger.error("[ProxyFetch] Failed to invalidate auth cache:", error),
+        log.error("Failed to invalidate auth cache", { error }),
       )
     })
   }
@@ -133,10 +153,7 @@ export function proxyFetch() {
 
   // Proxy cross-origin fetches for content scripts and other contexts
   onMessage("backgroundFetch", async (message): Promise<ProxyResponse> => {
-    logger.info(
-      "[ProxyFetch] Background fetch:",
-      isAccountApiURL(message.data.url) ? { accountRequest: true } : message.data,
-    )
+    log.debug("Background fetch", { method: message.data.method })
 
     const {
       url,
@@ -177,7 +194,7 @@ export function proxyFetch() {
     }
 
     async function invalidateCache(groupKey?: string): Promise<void> {
-      logger.info("[ProxyFetch] Invalidate cache:", { groupKey })
+      log.debug("Invalidate cache", { groupKey })
       if (groupKey) {
         const sessionCache = await getSessionCache(groupKey)
         await sessionCache.clear()
@@ -199,18 +216,22 @@ export function proxyFetch() {
       await invalidateCache(cacheGroupKey)
     }
 
-    const response = await safariApiFetch(url, {
-      method: finalMethod,
-      headers: headers ? new Headers(headers) : undefined,
-      body,
-      credentials: credentials ?? "include",
-      redirect,
-    })
+    // In Safari a request to the API carries the session itself.
+    const response = await (import.meta.env.BROWSER === "safari" ? fetchWithSessionToken : fetch)(
+      url,
+      {
+        method: finalMethod,
+        headers: headers ? new Headers(headers) : undefined,
+        body,
+        credentials: credentials ?? "include",
+        redirect,
+      },
+    )
 
     const responseHeaders: [string, string][] = [...response.headers.entries()]
     const responseBody =
       responseType === "base64"
-        ? encodeArrayBufferToBase64(await response.arrayBuffer())
+        ? bytesToBase64(new Uint8Array(await response.arrayBuffer()))
         : await response.text()
 
     const result = {
@@ -221,10 +242,7 @@ export function proxyFetch() {
       bodyEncoding: responseType,
     }
 
-    logger.info(
-      "[ProxyFetch] Response without cache:",
-      isAccountApiURL(url) ? { status: result.status } : result,
-    )
+    log.debug("Response without cache", { status: result.status })
 
     // Handle caching based on response
     if (cacheEnabled) {

@@ -7,9 +7,12 @@ import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-
 import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { SelectionPopover } from "@/components/ui/selection-popover"
+import { ReviewDueTab } from "@/components/ui/selection-popover/review-due-tab"
 import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
+import { getVideoNoteOrigin } from "@/utils/note-origin"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { subtitlesPositionAtom } from "../atoms"
+import { useSubtitlesUI } from "../ui/subtitles-ui-context"
 import { lookUpAtom, wordLookupAtom } from "./atoms"
 import { useHoldPlayback } from "./use-hold-playback"
 import { useTopLayerPortalContainer } from "./use-top-layer-portal-container"
@@ -50,6 +53,7 @@ export function WordLookupCard() {
   const subtitlesAtBottom = useAtomValue(subtitlesPositionAtom).anchor === "bottom"
   // The subtitles' own shadow root, read before this card provides its own container.
   const subtitlesRoot = use(ShadowWrapperContext)
+  const { getVideoElement, getVideoPageUrl } = useSubtitlesUI()
   const [pinned, setPinned] = useState(false)
   // Owned here, so a lookup closed from outside the card (navigation, subtitles
   // turned off) also drops the pin.
@@ -58,7 +62,8 @@ export function WordLookupCard() {
   }
   // Each new lookup places the card at its word and remounts it, unless the
   // card is pinned when the lookup arrives: then only its content changes, and
-  // unpinning later leaves it where it is.
+  // unpinning later leaves it where it is. A card opened while another window
+  // is pinned opens in that window's place instead, and takes its pin.
   const [placement, setPlacement] = useState<{
     seenSessionKey: number
     mountKey: number
@@ -103,7 +108,21 @@ export function WordLookupCard() {
           disablePointerDismissal={isSaveToNotebaseDialogOpen}
         >
           <SelectionPopover.Content key={placement.mountKey} container={container}>
-            <CustomActionPanel />
+            <CustomActionPanel.Root>
+              <CustomActionPanel.Header />
+              <CustomActionPanel.Body />
+              <ReviewDueTab source="extension_custom_ai_action" />
+              <CustomActionPanel.Footer
+                getNoteOrigin={() =>
+                  getVideoNoteOrigin({
+                    seconds: getVideoElement()?.currentTime,
+                    videoPageUrl: getVideoPageUrl(),
+                  })
+                }
+              >
+                <CustomActionPanel.ProviderSelect />
+              </CustomActionPanel.Footer>
+            </CustomActionPanel.Root>
           </SelectionPopover.Content>
         </SelectionPopover.Root>
         {active && <SaveToNotebaseDialogHost />}

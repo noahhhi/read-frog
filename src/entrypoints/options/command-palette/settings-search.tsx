@@ -1,4 +1,4 @@
-import { useAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import { useEffect, useMemo, useRef } from "react"
 import { useLocation, useNavigate } from "react-router"
 import {
@@ -10,7 +10,17 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/base-ui/command"
+import { configAtom } from "@/utils/atoms/config"
+import {
+  getAvailableBetaFeatures,
+  getBetaFeatureById,
+  isBetaFeatureAvailable,
+} from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
+import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
+import { isSidePanelEnabled } from "@/utils/side-panel"
+import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
+import { useIsDifficultWordsOpen } from "../pages/difficult-words/access"
 import { commandPaletteOpenAtom } from "./atoms"
 import { SEARCH_ITEMS } from "./search-items"
 import {
@@ -28,6 +38,7 @@ export function SettingsSearch() {
   const navigate = useNavigate()
   const { pathname, search, key: locationKey } = useLocation()
   const lastHandledLocationRef = useRef<string | null>(null)
+  const config = useAtomValue(configAtom)
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -40,9 +51,21 @@ export function SettingsSearch() {
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [setOpen])
 
+  const isDifficultWordsOpen = useIsDifficultWordsOpen()
+
   const groupedItems = useMemo(() => {
+    const hasAvailableBetaFeatures = getAvailableBetaFeatures().length > 0
+    const sidePanelEnabled = isSidePanelEnabled(config)
     const groups = new Map<(typeof SEARCH_ITEMS)[number]["pageKey"], typeof SEARCH_ITEMS>()
     for (const item of SEARCH_ITEMS) {
+      if (item.gate === "difficultWords" && !isDifficultWordsOpen) continue
+      if (item.gate === "sidePanel" && !sidePanelEnabled) continue
+      if (item.gate === "betaFeatures" && !hasAvailableBetaFeatures) continue
+      if (item.betaFeatureId) {
+        const betaFeature = getBetaFeatureById(item.betaFeatureId)
+        if (!betaFeature || !isBetaFeatureAvailable(betaFeature)) continue
+      }
+      if (item.gate === "pdfViewerButton" && !hasPdfViewerButton()) continue
       const existing = groups.get(item.pageKey)
       if (existing) {
         existing.push(item)
@@ -51,7 +74,7 @@ export function SettingsSearch() {
       }
     }
     return groups
-  }, [])
+  }, [config, isDifficultWordsOpen])
 
   useEffect(() => {
     const sectionId = getSectionIdFromSearch(search)
@@ -70,6 +93,12 @@ export function SettingsSearch() {
 
   function handleSelect(item: (typeof SEARCH_ITEMS)[number]) {
     setOpen(false)
+
+    const turnOnLink = buildTurnOnLink(config, item.feature)
+    if (turnOnLink !== undefined) {
+      void navigate(turnOnLink)
+      return
+    }
 
     const targetSearch = buildSectionSearch(item.sectionId)
     if (pathname === item.route && search === targetSearch) {

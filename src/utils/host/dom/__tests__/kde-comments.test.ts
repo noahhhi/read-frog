@@ -46,10 +46,10 @@ Diagnostic excerpts</pre>
     }
   })
 
-  it("keeps PRE blocked when the KDE rule is disabled", () => {
+  it("keeps PRE blocked when the Bugzilla comments rule is disabled", () => {
     document.body.innerHTML = '<pre class="bz_comment_text">Issue description</pre>'
     const config = structuredClone(DEFAULT_CONFIG)
-    config.siteRules.disabledBuiltInRules = ["bugsKde"]
+    config.siteRules.disabledBuiltInRules = ["bugzilla-comments"]
     walkAndLabelElement(document.body, "disabled", config)
     expect(document.querySelector("pre")).not.toHaveAttribute(WALKED_ATTRIBUTE)
   })
